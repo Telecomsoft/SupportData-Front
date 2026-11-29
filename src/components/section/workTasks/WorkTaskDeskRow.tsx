@@ -1,6 +1,6 @@
-import { memo, useState, type KeyboardEvent, type MouseEvent } from 'react'
+import { memo, type KeyboardEvent, type MouseEvent } from 'react'
 import {
-    alpha, Box, Button, Chip, IconButton, Menu, MenuItem, Paper, Stack, Tooltip, Typography,
+    alpha, Box, Button, Chip, IconButton, Paper, Stack, Tooltip, Typography,
 } from '@mui/material'
 import AssignmentIndOutlinedIcon from '@mui/icons-material/AssignmentIndOutlined'
 import AssignmentOutlinedIcon from '@mui/icons-material/AssignmentOutlined'
@@ -10,8 +10,8 @@ import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline'
 import EngineeringOutlinedIcon from '@mui/icons-material/EngineeringOutlined'
 import FiberNewOutlinedIcon from '@mui/icons-material/FiberNewOutlined'
 import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined'
-import MoreVertIcon from '@mui/icons-material/MoreVert'
 import OpenInNewIcon from '@mui/icons-material/OpenInNew'
+import PrintOutlinedIcon from '@mui/icons-material/PrintOutlined'
 import ScheduleOutlinedIcon from '@mui/icons-material/ScheduleOutlined'
 import TaskAltOutlinedIcon from '@mui/icons-material/TaskAltOutlined'
 import WarningAmberRoundedIcon from '@mui/icons-material/WarningAmberRounded'
@@ -107,7 +107,6 @@ const stop = (event: MouseEvent) => event.stopPropagation()
 const WorkTaskDeskRow = memo(({
     task, selected, snackbarOpen, printing, onToggle, onOpen, onAssign, onPrint, onStepDone,
 }: Props) => {
-    const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null)
     const assignee = cleanLabel(task.assignedToName)
     const contractor = cleanLabel(task.contractorName)
     const locationParts = [cleanLabel(task.branchName), cleanLabel(task.customerName)].filter(Boolean)
@@ -331,35 +330,25 @@ const WorkTaskDeskRow = memo(({
                         <OpenInNewIcon sx={{ fontSize: ICON }} />
                     </IconButton>
                 </Tooltip>
-                <Tooltip title={text.moreActions}>
-                    <IconButton
-                        size="small"
-                        aria-label={text.moreActions}
-                        onClick={(event) => { stop(event); setMenuAnchor(event.currentTarget) }}
-                        sx={{ p: 0.5 }}
-                    >
-                        <MoreVertIcon sx={{ fontSize: ICON }} />
-                    </IconButton>
-                </Tooltip>
-                <Menu
-                    anchorEl={menuAnchor}
-                    open={Boolean(menuAnchor)}
-                    onClose={() => setMenuAnchor(null)}
-                    onClick={stop}
-                    slotProps={{
-                        paper: {
-                            sx: {
-                                borderRadius: 2.5,
-                                mt: 0.5,
-                                boxShadow: '0 8px 24px rgba(15, 23, 42, 0.12)',
-                                '& .MuiMenuItem-root': { fontSize: 12, minHeight: 32, borderRadius: 1.5, mx: 0.5 },
-                            },
-                        },
-                    }}
-                >
-                    <MenuItem onClick={() => { setMenuAnchor(null); onOpen(task.id) }}>{text.viewDetails}</MenuItem>
-                    {onPrint && <MenuItem disabled={printing} onClick={() => { setMenuAnchor(null); onPrint(task.id) }}>{text.print}</MenuItem>}
-                </Menu>
+                {onPrint && (
+                    <Tooltip title={text.print}>
+                        {/* span لازم است تا Tooltip روی دکمه‌ی disabled هم کار کند */}
+                        <span>
+                            <IconButton
+                                size="small"
+                                aria-label={`${text.print} ${num(task.id)}`}
+                                disabled={printing}
+                                onClick={(event) => { stop(event); onPrint(task.id) }}
+                                sx={{
+                                    p: 0.5,
+                                    color: 'primary.main'
+                                }}
+                            >
+                                <PrintOutlinedIcon sx={{ fontSize: ICON }} />
+                            </IconButton>
+                        </span>
+                    </Tooltip>
+                )}
             </Stack>
         </Paper>
     )

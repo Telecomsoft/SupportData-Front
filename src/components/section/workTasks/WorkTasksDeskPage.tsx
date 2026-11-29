@@ -267,17 +267,14 @@ export default function WorkTasksDeskPage({
     return (
         <Box
             dir="rtl"
-            
-            sx={(theme) => ({
+            sx={{
                 width: '100%',
                 display: 'flex',
                 flexDirection: 'column',
-                backgroundImage: theme.palette.mode === 'dark'
-                    ? `radial-gradient(circle at 50% -10%, ${alpha(theme.palette.primary.main, 0.14)}, transparent 55%)`
-                    : `radial-gradient(circle at 50% -10%, ${alpha(theme.palette.primary.main, 0.08)}, transparent 55%), radial-gradient(circle at 90% 20%, ${alpha(theme.palette.secondary.main, 0.04)}, transparent 40%)`,
+                height: isMobile ? 'calc(100dvh - 200px)' : 'calc(100dvh - 100px)',
                 py: { xs: 1.25, sm: 2 },
                 px: { xs: 1.25, sm: 2, lg: 3 },
-            })}
+            }}
         >
             <Box
                 sx={{
@@ -456,6 +453,7 @@ export default function WorkTasksDeskPage({
                             minHeight: 0,
                             maxHeight: { xs: '56vh', sm: '60vh', lg: 'calc(100dvh - 320px)' },
                             overflowY: 'auto',
+                            overscrollBehavior: 'contain',
                             px: { xs: 1.25, sm: 2 },
                             py: 0.5,
                             pb: 1.5,
@@ -508,7 +506,7 @@ export default function WorkTasksDeskPage({
                                         onStepDone={refresh}
                                     />
                                 ))}
-                               
+
 
                             </Box>
                         )}
