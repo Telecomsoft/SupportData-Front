@@ -41,6 +41,10 @@ const LIVE = { refetchInterval: REFRESH_INTERVAL }
 
 const CARD_GRID = 'repeat(auto-fill, minmax(275px, 1fr))'
 
+// موبایل: layout بالا ۱۱۲px و پایین ۱۶۰px padding دارد. صفحه تا ۸۸px بالای پایین ادامه پیدا می‌کند
+// (۶۰px BottomNav + ۲۸px فاصله) = ۱۱۲ + ۸۸
+const MOBILE_CONTENT_OFFSET = 200
+
 type WorkTaskPage = { items: WorkTaskDeskTask[]; total: number }
 type WorkTaskFilterBody = {
     states: number[]
@@ -56,7 +60,7 @@ const queueBody = (states: number[], number = 1): WorkTaskFilterBody => ({
 })
 
 const MetricCard = ({
-    label, hint, value, icon, tone, selected, onClick,
+    label, hint, value, icon, tone, selected, onClick, compact,
 }: {
     label: string
     hint: string
@@ -65,6 +69,7 @@ const MetricCard = ({
     tone: 'primary' | 'error' | 'warning' | 'success'
     selected: boolean
     onClick: () => void
+    compact?: boolean
 }) => (
     <Paper
         component="button"
@@ -75,7 +80,7 @@ const MetricCard = ({
         sx={(theme) => {
             const mainColor = theme.palette[tone].main
             return {
-                p: { xs: 0.85, sm: 1 },
+                p: compact ? 0.7 : { xs: 0.85, sm: 1 },
                 minWidth: 0,
                 width: '100%',
                 textAlign: 'start',
@@ -83,11 +88,11 @@ const MetricCard = ({
                 bgcolor: selected ? alpha(mainColor, 0.06) : 'background.paper',
                 border: '1px solid',
                 borderColor: selected ? alpha(mainColor, 0.45) : alpha(theme.palette.divider, 0.6),
-                borderRadius: 2.75,
+                borderRadius: compact ? 2.25 : 2.75,
                 cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
-                gap: 1.05,
+                gap: compact ? 0.75 : 1.05,
                 boxShadow: selected
                     ? `0 6px 14px -4px ${alpha(mainColor, 0.14)}`
                     : '0 2px 6px -2px rgba(15, 23, 42, 0.025)',
@@ -106,26 +111,26 @@ const MetricCard = ({
             return {
                 display: 'grid',
                 placeItems: 'center',
-                width: 32,
-                height: 32,
+                width: compact ? 26 : 32,
+                height: compact ? 26 : 32,
                 flexShrink: 0,
-                borderRadius: 2,
+                borderRadius: compact ? 1.5 : 2,
                 color: selected ? '#fff' : mainColor,
                 bgcolor: selected ? mainColor : alpha(mainColor, 0.1),
                 transition: 'all .18s ease',
-                '& .MuiSvgIcon-root': { fontSize: 16.5 },
+                '& .MuiSvgIcon-root': { fontSize: compact ? 14 : 16.5 },
             }
         }}>
             {icon}
         </Box>
         <Box sx={{ minWidth: 0, flex: 1 }}>
-            <Typography noWrap color="text.secondary" sx={{ fontSize: 11, fontWeight: 600, lineHeight: 1.3 }}>
+            <Typography noWrap color="text.secondary" sx={{ fontSize: compact ? 10.5 : 11, fontWeight: 600, lineHeight: 1.25 }}>
                 {label}
             </Typography>
-            <Typography sx={{ fontSize: 17, fontWeight: 800, lineHeight: 1.2, my: 0.05, fontVariantNumeric: 'tabular-nums' }}>
+            <Typography sx={{ fontSize: compact ? 15 : 17, fontWeight: 800, lineHeight: 1.15, my: 0, fontVariantNumeric: 'tabular-nums' }}>
                 {value === null ? '—' : num(value)}
             </Typography>
-            <Typography noWrap color="text.disabled" sx={{ fontSize: 10, lineHeight: 1.3 }}>
+            <Typography noWrap color="text.disabled" sx={{ fontSize: compact ? 9.5 : 10, lineHeight: 1.25 }}>
                 {hint}
             </Typography>
         </Box>
@@ -269,11 +274,19 @@ export default function WorkTasksDeskPage({
             dir="rtl"
             sx={{
                 width: '100%',
+                maxWidth: '100%',
+                minWidth: 0,
+                boxSizing: 'border-box',
                 display: 'flex',
                 flexDirection: 'column',
-                height: isMobile ? 'calc(100dvh - 200px)' : 'calc(100dvh - 100px)',
-                py: { xs: 1.25, sm: 2 },
-                px: { xs: 1.25, sm: 2, lg: 3 },
+                height: isMobile ? `calc(100dvh - ${MOBILE_CONTENT_OFFSET}px)` : 'calc(100dvh - 100px)',
+                // موبایل: صفحه ثابت است و فقط لیست کارت‌ها اسکرول می‌شود
+                overflowY: isMobile ? 'hidden' : 'visible',
+                overflowX: 'hidden',
+                overscrollBehavior: 'contain',
+                // layout موبایل خودش px: 2 می‌دهد، پس اینجا دوباره padding نمی‌گذاریم
+                py: isMobile ? 0.25 : { xs: 1.25, sm: 2 },
+                px: isMobile ? 0 : { xs: 1.25, sm: 2, lg: 3 },
             }}
         >
             <Box
@@ -287,19 +300,41 @@ export default function WorkTasksDeskPage({
                     flexDirection: 'column',
                 }}
             >
-                {/* هدر مینیمال و کرو */}
+                {/* هدر: موبایل = عنوان و دکمه در یک ردیف، توضیح زیرش */}
                 <Stack
-                    direction={{ xs: 'column', sm: 'row' }}
+                    direction={isMobile ? 'row' : { xs: 'column', sm: 'row' }}
+                    flexWrap={isMobile ? 'wrap' : 'nowrap'}
                     justifyContent="space-between"
-                    alignItems={{ xs: 'flex-start', sm: 'center' }}
-                    gap={1}
-                    sx={{ mb: 1.5, px: 0.5, flexShrink: 0 }}
+                    alignItems={isMobile ? 'center' : { xs: 'flex-start', sm: 'center' }}
+                    columnGap={1}
+                    rowGap={isMobile ? 0.15 : 1}
+                    sx={{ mb: isMobile ? 1 : 1.5, px: isMobile ? 0.25 : 0.5, flexShrink: 0 }}
                 >
-                    <Box>
-                        <Typography sx={{ fontSize: { xs: 15, sm: 19 }, fontWeight: 800, letterSpacing: '-0.01em', lineHeight: 1.35 }}>
+                    {/* در موبایل Box «contents» است تا عنوان، دکمه و توضیح مستقیم در ردیف flex بچینند */}
+                    <Box sx={{ display: isMobile ? 'contents' : 'block' }}>
+                        <Typography
+                            sx={{
+                                fontSize: isMobile ? 14 : 19,
+                                fontWeight: 800,
+                                letterSpacing: '-0.01em',
+                                lineHeight: 1.3,
+                                order: isMobile ? 1 : 0,
+                                flex: isMobile ? '1 1 auto' : undefined,
+                                minWidth: 0,
+                            }}
+                        >
                             {text.title}
                         </Typography>
-                        <Typography color="text.secondary" sx={{ fontSize: 12, mt: 0.15, lineHeight: 1.45 }}>
+                        <Typography
+                            color="text.secondary"
+                            sx={{
+                                fontSize: isMobile ? 10.5 : 12,
+                                mt: isMobile ? 0 : 0.15,
+                                lineHeight: 1.4,
+                                order: isMobile ? 3 : 0,
+                                flexBasis: isMobile ? '100%' : undefined,
+                            }}
+                        >
                             {text.subtitle}
                         </Typography>
                     </Box>
@@ -309,13 +344,17 @@ export default function WorkTasksDeskPage({
                         to="/workTasksList"
                         variant="outlined"
                         size="small"
-                        endIcon={<ArrowBackIosNewRoundedIcon sx={{ fontSize: '12px !important' }} />}
+                        endIcon={<ArrowBackIosNewRoundedIcon sx={{ fontSize: `${isMobile ? 10 : 12}px !important` }} />}
                         sx={{
+                            order: isMobile ? 2 : 0,
+                            flexShrink: 0,
                             borderRadius: 999,
-                            px: 1.75,
-                            py: 0.5,
-                            fontSize: 11.5,
+                            px: isMobile ? 1.1 : 1.75,
+                            py: isMobile ? 0.2 : 0.5,
+                            minHeight: isMobile ? 24 : undefined,
+                            fontSize: isMobile ? 10.5 : 11.5,
                             fontWeight: 600,
+                            whiteSpace: 'nowrap',
                             bgcolor: 'background.paper',
                             borderColor: 'divider',
                             color: 'text.primary',
@@ -328,7 +367,7 @@ export default function WorkTasksDeskPage({
                 </Stack>
 
                 {canSeeBankDesk && (
-                    <Box sx={{ mb: 1.25, flexShrink: 0 }}>
+                    <Box sx={{ mb: isMobile ? 0.9 : 1.25, flexShrink: 0 }}>
                         <HelpdeskDrafts
                             show={showDrafts}
                             setShow={setShowDrafts}
@@ -348,13 +387,14 @@ export default function WorkTasksDeskPage({
                     aria-label={text.title}
                     sx={{
                         display: 'grid',
-                        gap: 1,
-                        mb: 1.5,
+                        gap: isMobile ? 0.75 : 1,
+                        mb: isMobile ? 1 : 1.5,
                         flexShrink: 0,
                         gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', lg: 'repeat(4, minmax(0, 1fr))' },
                     }}
                 >
                     <MetricCard
+                        compact={isMobile}
                         label={text.totalActionable}
                         hint={text.totalHint}
                         value={laneMetricCount(openCount)}
@@ -364,6 +404,7 @@ export default function WorkTasksDeskPage({
                         onClick={() => changeLane('all')}
                     />
                     <MetricCard
+                        compact={isMobile}
                         label={text.overdue}
                         hint={text.overdueHint}
                         value={laneMetricCount(overdueCount)}
@@ -373,6 +414,7 @@ export default function WorkTasksDeskPage({
                         onClick={() => changeLane('overdue')}
                     />
                     <MetricCard
+                        compact={isMobile}
                         label={text.unassigned}
                         hint={text.unassignedHint}
                         value={laneMetricCount(unassignedCount)}
@@ -382,6 +424,7 @@ export default function WorkTasksDeskPage({
                         onClick={() => changeLane('unassigned')}
                     />
                     <MetricCard
+                        compact={isMobile}
                         label={text.readyApproval}
                         hint={text.readyApprovalHint}
                         value={laneMetricCount(approvalCount)}
@@ -400,9 +443,12 @@ export default function WorkTasksDeskPage({
                     sx={(theme) => ({
                         display: 'flex',
                         flexDirection: 'column',
+                        // موبایل: باکس صف همه‌ی فضای باقی‌مانده را می‌گیرد تا فقط لیست داخلش اسکرول شود
+                        flex: isMobile ? 1 : 'none',
+                        minHeight: isMobile ? 0 : 'auto',
                         border: '1px solid',
                         borderColor: alpha(theme.palette.divider, 0.55),
-                        borderRadius: 3.5,
+                        borderRadius: isMobile ? 3 : 3.5,
                         bgcolor: theme.palette.mode === 'dark' ? alpha(theme.palette.background.paper, 0.75) : alpha('#FFFFFF', 0.85),
                         backdropFilter: 'blur(12px)',
                         boxShadow: '0 8px 32px -4px rgba(15, 23, 42, 0.04)',
@@ -414,21 +460,31 @@ export default function WorkTasksDeskPage({
                         justifyContent="space-between"
                         alignItems="center"
                         gap={1}
-                        sx={{ px: { xs: 1.5, sm: 2 }, pt: 1.4, pb: 1, flexShrink: 0 }}
+                        sx={{
+                            px: isMobile ? 1.25 : { xs: 1.5, sm: 2 },
+                            pt: isMobile ? 1 : 1.4,
+                            pb: isMobile ? 0.6 : 1,
+                            flexShrink: 0,
+                        }}
                     >
-                        <Box>
-                            <Typography id="work-task-queue-title" component="h2" sx={{ fontSize: 15, fontWeight: 800, lineHeight: 1.35 }}>
+                        <Box sx={{ minWidth: 0 }}>
+                            <Typography
+                                id="work-task-queue-title"
+                                component="h2"
+                                sx={{ fontSize: isMobile ? 13.5 : 15, fontWeight: 800, lineHeight: 1.3 }}
+                            >
                                 {laneTitle[search.lane]}
                             </Typography>
-                            <Typography color="text.secondary" sx={{ fontSize: 10.5, mt: 0.15, lineHeight: 1.4 }}>
-                                {text.showing} {num(Math.min(total, (search.page - 1) * PAGE_SIZE + 1))}–{num(Math.min(total, search.page * PAGE_SIZE))} {text.of} {num(total)} · {text.refreshedAt}: {updatedAt} · {text.autoRefresh}
+                            <Typography color="text.secondary" sx={{ fontSize: isMobile ? 9.5 : 10.5, mt: 0.1, lineHeight: 1.35 }}>
+                                {text.showing} {num(Math.min(total, (search.page - 1) * PAGE_SIZE + 1))}–{num(Math.min(total, search.page * PAGE_SIZE))} {text.of} {num(total)} · {text.refreshedAt}: {updatedAt}
+                                {!isMobile && <> · {text.autoRefresh}</>}
                             </Typography>
                         </Box>
-                        {tasks.isFetching && <LinearProgress aria-label={text.refresh} sx={{ width: 52, height: 3.5, borderRadius: 99 }} />}
+                        {tasks.isFetching && <LinearProgress aria-label={text.refresh} sx={{ width: 52, height: 3.5, borderRadius: 99, flexShrink: 0 }} />}
                     </Stack>
 
                     {selectedTasks.length > 0 && (
-                        <Box ref={bulkBarRef} sx={{ px: { xs: 1.5, sm: 2 }, mb: 1, flexShrink: 0 }}>
+                        <Box ref={bulkBarRef} sx={{ px: isMobile ? 1.25 : { xs: 1.5, sm: 2 }, mb: 1, flexShrink: 0 }}>
                             <WorkTaskBulkBar
                                 tasks={selectedTasks}
                                 technicians={lookups.options.assignedToID}
@@ -442,7 +498,7 @@ export default function WorkTasksDeskPage({
                         </Box>
                     )}
 
-                    {/* ناحیه اسکرول‌پذیر اختصاصی کارت‌ها */}
+                    {/* ناحیه کارت‌ها: دسکتاپ = اسکرول اختصاصی، موبایل = با کل صفحه اسکرول می‌شود */}
                     <Box
                         role="region"
                         tabIndex={0}
@@ -451,12 +507,13 @@ export default function WorkTasksDeskPage({
                         sx={(theme) => ({
                             flex: 1,
                             minHeight: 0,
-                            maxHeight: { xs: '56vh', sm: '60vh', lg: 'calc(100dvh - 320px)' },
+                            // موبایل: ارتفاع از باکس والد می‌آید؛ دسکتاپ: سقف قبلی
+                            maxHeight: isMobile ? 'none' : { xs: '56vh', sm: '60vh', lg: 'calc(100dvh - 320px)' },
                             overflowY: 'auto',
                             overscrollBehavior: 'contain',
-                            px: { xs: 1.25, sm: 2 },
+                            px: isMobile ? 1 : { xs: 1.25, sm: 2 },
                             py: 0.5,
-                            pb: 1.5,
+                            pb: isMobile ? 1 : 1.5,
                             outline: 'none',
                             '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: -2 },
                             '&::-webkit-scrollbar': { width: 6 },
@@ -480,7 +537,7 @@ export default function WorkTasksDeskPage({
                         ) : tasks.isLoading ? (
                             <PageSkeleton />
                         ) : items.length === 0 ? (
-                            <Stack alignItems="center" gap={0.75} sx={{ py: 5, px: 2 }}>
+                            <Stack alignItems="center" gap={0.75} sx={{ py: isMobile ? 3 : 5, px: 2 }}>
                                 <Box sx={(theme) => ({
                                     width: 44, height: 44, borderRadius: '50%', display: 'grid', placeItems: 'center',
                                     bgcolor: alpha(theme.palette.success.main, 0.1), color: 'success.main',
@@ -491,7 +548,7 @@ export default function WorkTasksDeskPage({
                                 <Typography color="text.secondary" sx={{ fontSize: 11.5 }}>{text.emptyDescription}</Typography>
                             </Stack>
                         ) : (
-                            <Box sx={{ display: 'grid', gridTemplateColumns: CARD_GRID, gap: 1.15 }}>
+                            <Box sx={{ display: 'grid', gridTemplateColumns: CARD_GRID, gap: isMobile ? 0.85 : 1.15 }}>
                                 {sortedItems.map((task) => (
                                     <WorkTaskDeskRow
                                         key={task.id}
@@ -506,8 +563,6 @@ export default function WorkTasksDeskPage({
                                         onStepDone={refresh}
                                     />
                                 ))}
-
-
                             </Box>
                         )}
                     </Box>

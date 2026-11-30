@@ -10,16 +10,18 @@ export default function MobileBottomNav() {
     const navigate = useNavigate();
     const { accessCheck } = useAccessCheck();
 
+    const FINAL_LAYOUT_SIDEBAR_DATA = LAYOUT_SIDEBAR_DATA?.filter(item => ['workTasksList', 'workTasksDesk', 'dashboard'].includes(item.value))
+
     const menuItems = useMemo(
         () =>
             filterNavigationByAccess(
-                LAYOUT_SIDEBAR_DATA,
+                FINAL_LAYOUT_SIDEBAR_DATA,
                 accessCheck
             ),
         [accessCheck]
     );
 
-
+    console.log('menu', menuItems)
 
     const activeIndex = menuItems?.findIndex(
         (item) =>

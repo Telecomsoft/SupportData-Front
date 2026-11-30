@@ -16,6 +16,10 @@ import { withSnackbar } from '@components/hoc/withSnackbar';
 
 type Props = { children: ReactNode };
 
+// اندازه‌ها بر اساس عرض صفحه (vw) تغییر می‌کنند تا روی همه‌ی رزولیشن‌های موبایل در یک ردیف جا شوند
+const APPBAR_ICON_SIZE = 'clamp(1.1rem, 5.6vw, 1.5rem)'
+const APPBAR_BTN_PADDING = 'clamp(3px, 1.2vw, 8px)'
+
 function MobileLayoutBase({ children, snackbarOpen }: Props & { snackbarOpen: any }) {
     const [passwordOpen, setPasswordOpen] = useState(false);
     const [baleOpen, setBaleOpen] = useState(false);
@@ -24,6 +28,8 @@ function MobileLayoutBase({ children, snackbarOpen }: Props & { snackbarOpen: an
     // این مقادیر رو معمولاً از Context یا Redux می‌گیری
 
     const handleLogout = logout
+    const iconBtnSx = { color: theme.palette.white[0], p: APPBAR_BTN_PADDING, flexShrink: 0 }
+
     return (
         <Grid container sx={{
             height: '100dvh',
@@ -33,43 +39,75 @@ function MobileLayoutBase({ children, snackbarOpen }: Props & { snackbarOpen: an
             bgcolor: theme.palette.bgColor[1],
             overflow: 'hidden',
         }}>
-            {/* AppBar ثابت */}
+            {/* AppBar ثابت: همیشه یک ردیف، با اندازه‌های fluid */}
             <Grid
                 size={12}
                 container
                 alignItems="center"
-                justifyContent="space-between" // توزیع المان‌ها در دو طرف
+                justifyContent="space-between"
                 sx={{
                     position: 'fixed',
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    width: '100%',
+                    boxSizing: 'border-box',
+                    flexWrap: 'nowrap',                       // آیکون‌ها هرگز ردیف دوم نمی‌سازند
+                    gap: 'clamp(4px, 1.5vw, 12px)',
                     zIndex: 12000,
                     bgcolor: theme.palette.dataGrid.main,
-                    px: 2, // Padding افقی برای فاصله از لبه‌ها
-                    height: '56px' // ارتفاع ثابت برای هماهنگی با محاسبات پایین
+                    px: 'clamp(8px, 3vw, 16px)',
+                    height: '56px',                           // ارتفاع ثابت برای هماهنگی با محاسبات پایین
+                    overflow: 'hidden',
                 }}
             >
-                <Stack direction="row" alignItems="center" spacing={1}>
-                    <AccountCircleIcon sx={{ color: theme.palette.white[0], fontSize: 30 }} />
-                    <Typography sx={{ color: theme.palette.white[0], fontWeight: 500 }}>
+                {/* کاربر */}
+                <Stack direction="row" alignItems="center" spacing={0.5} sx={{ flexShrink: 0, minWidth: 0 }}>
+                    <AccountCircleIcon sx={{ color: theme.palette.white[0], fontSize: 'clamp(1.5rem, 7vw, 1.9rem)' }} />
+                    <Typography
+                        noWrap
+                        sx={{
+                            color: theme.palette.white[0],
+                            fontWeight: 500,
+                            fontSize: 'clamp(0.75rem, 3.6vw, 1rem)',
+                            maxWidth: 'clamp(44px, 18vw, 120px)',
+                            // روی عرض‌های خیلی باریک فقط آیکون کاربر دیده می‌شود
+                            '@media (max-width: 340px)': { display: 'none' },
+                        }}
+                    >
                         {userName}
                     </Typography>
                 </Stack>
-                <Typography sx={{ fontWeight: 'bold', color: theme.palette.white[0] }}>
+
+                {/* عنوان: فضای باقی‌مانده را می‌گیرد و در صورت کمبود جا کوتاه می‌شود */}
+                <Typography
+                    noWrap
+                    sx={{
+                        flex: '1 1 0',
+                        minWidth: 0,
+                        textAlign: 'center',
+                        fontWeight: 'bold',
+                        color: theme.palette.white[0],
+                        fontSize: 'clamp(0.66rem, 3.5vw, 1rem)',
+                    }}
+                >
                     KIOSK SUPPORT INFO
                 </Typography>
-                <Stack direction="row" alignItems="center">
-                    <IconButton onClick={() => setBaleOpen(true)} aria-label="ارتباط با بله" sx={{ color: theme.palette.white[0] }}>
-                        <SmartToyIcon />
+
+                {/* آیکون‌ها */}
+                <Stack direction="row" alignItems="center" sx={{ flexShrink: 0 }}>
+                    <IconButton onClick={() => setBaleOpen(true)} aria-label="ارتباط با بله" sx={iconBtnSx}>
+                        <SmartToyIcon sx={{ fontSize: APPBAR_ICON_SIZE }} />
                     </IconButton>
-                    <IconButton onClick={() => setPasswordOpen(true)} aria-label="تغییر رمز عبور" sx={{ color: theme.palette.white[0] }}>
-                        <LockResetIcon fontSize="medium" />
+                    <IconButton onClick={() => setPasswordOpen(true)} aria-label="تغییر رمز عبور" sx={iconBtnSx}>
+                        <LockResetIcon sx={{ fontSize: APPBAR_ICON_SIZE }} />
                     </IconButton>
-                <IconButton onClick={handleLogout} sx={{ color: theme.palette.white[0] }}>
-                    <LogoutIcon sx={{
-                        transform: "rotate(180deg)"
-                    }} fontSize="medium" />
-                </IconButton>
+                    <IconButton onClick={handleLogout} aria-label="خروج" sx={iconBtnSx}>
+                        <LogoutIcon sx={{ transform: 'rotate(180deg)', fontSize: APPBAR_ICON_SIZE }} />
+                    </IconButton>
                 </Stack>
             </Grid>
+
             <Box sx={{
                 position: 'fixed',
                 top: '56px',
