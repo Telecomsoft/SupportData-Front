@@ -255,13 +255,13 @@ function WorkTasksList({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
     const isLoading = lookups.isLoading || (list.isLoading && !list.data)
 
     return (
-        <Grid container size={12} sx={{ position: 'relative', height: isMobile ? '100dvh' : 'auto', overflow: isMobile ? 'hidden' : 'visible' }}>
+        <Grid container size={12} sx={{ position: 'relative', height: isMobile ? '100dvh' : 'auto', overflow: isMobile ? 'hidden' : 'visible', }}>
             {canCreate && canPerform(111) && !isCustomer && !isContractor && <Grid size={12}><HelpdeskDrafts show={showDrafts} setShow={setShowDrafts} version={draftVersion} review={d => { setDraft(d); setAdding(true) }} /></Grid>}
             {isLoading ? (
-                <Grid sx={{ m: 'auto', mt: isMobile ? '50%' : '20%' }}><CustomCircularProgress thickness={2} size={60} /></Grid>
+                <Grid sx={{ m: 'auto', mt: isMobile ? '50%' : '20%', }}><CustomCircularProgress thickness={2} size={60} /></Grid>
             ) : isMobile ? (
                 // ---------------- mobile: search + cards + "load more" ----------------
-                <Box sx={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', overflowY: 'auto', pb: 26, gap: 1.5 }}>
+                <Box sx={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', overflowY: 'auto', gap: 1.5 ,pb: isMobile ? 35 : 0, }}>
                     <StyledTextField size="small" placeholder="جستجو در شرح مشکل و توضیحات" value={mobileSearch} onChange={(e) => setMobileSearch(e.target.value)} />
                     <WorkTaskFilterBar value={filter} onChange={changeFilter} customers={lookups.options.customerID} cities={lookups.options.cityID} technicians={lookups.options.assignedToID} isCustomer={isCustomer} />
                     {mobileItems.map((t) => <WorkTaskMobileCard key={t.id} task={t} onOpen={() => open(t.id)} />)}
@@ -291,7 +291,7 @@ function WorkTasksList({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
                     )}
                     <TelecomDataGrid
                         data={items}
-                        height={sizeConverter(450, 'height')}
+                        height={sizeConverter(430, 'height')}
                         rowHeight={sizeConverter(46, 'height')}
                         loading={list.isFetching}
                         serverData={{ totalDataCount: total, maxRowInPage: PAGE_SIZE, currentPage: page }}
@@ -349,7 +349,7 @@ function WorkTasksList({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
                     wrapperFunc={(created) => { if (draft) { setShowDrafts(false); setDraftVersion(v => v + 1) }; list.refetch(); if (created?.id) open(created.id) }}
                     snackbarOpen={snackbarOpen}
                 />
-                </BranchKiosksContext.Provider>
+            </BranchKiosksContext.Provider>
             )}
         </Grid>
     )

@@ -25,7 +25,7 @@ const WorkTaskMobileCard = ({ task, onOpen }: { task: any; onOpen: () => void })
                 <Typography variant="body2" color="text.secondary">
                     {[task.customerName, task.assignedToName].filter(Boolean).join(' - ')}
                 </Typography>
-                <Typography variant="caption" color="text.secondary">گزارش: {dateFn(task.reportedAt)}</Typography>
+                <Typography variant="body2" color="text.secondary">گزارش: {dateFn(task.reportedAt)}</Typography>
                 <Stack direction="row" gap={0.5} flexWrap="wrap">
                     <WorkTaskStateChip task={task} />
                     {task.isOverdue && <Chip size="small" color="error" label="دیرکرد" />}

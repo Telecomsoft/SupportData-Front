@@ -7,6 +7,7 @@ import { TASK_STATES, TASK_TYPES } from '@src/data/type/lookups'
 import StyledTextField from '@components/general/input/StyledTextField'
 import { StyledAutoComplete } from '@components/general/input/StyledAutoComplete'
 import { sizeConverter } from '@utility/sizeConverter'
+import { useDevice } from '@src/hooks/useDevice'
 
 type Opt = { id: number; name: string }
 
@@ -41,6 +42,7 @@ type Cell = { key: string; node: ReactNode }
 
 /** The filter area above the work task list. Every change goes to the server (the list is paged there). */
 const WorkTaskFilterBar = ({ value, onChange, customers, cities, technicians, isCustomer }: Props) => {
+    const {isMobile} = useDevice()
     // the serial, branch code and branch name are typed: wait until the typing stops before asking the server
     const [typed, setTyped] = useState({ kioskSerial: value.kioskSerial, branchCode: value.branchCode, branchName: value.branchName })
     useEffect(() => {
@@ -91,59 +93,66 @@ const WorkTaskFilterBar = ({ value, onChange, customers, cities, technicians, is
     const text = (label: string, field: 'kioskSerial' | 'branchCode' | 'branchName') => (
         <StyledTextField size="small" fullWidth label={label} value={typed[field]} onChange={(e) => setTyped((p) => ({ ...p, [field]: e.target.value }))} />
     )
-    const date = (label: string, current: string | null, set: (iso: string | null) => void, end: boolean) => (
-        <JalaliFilterDate label={label} value={current} onChange={set} endOfDay={end} width={sizeConverter(170, 'width')} />
-    )
+   const date = (label: string, current: string | null, set: (iso: string | null) => void, end: boolean) => (
+    <JalaliFilterDate
+        label={label}
+        value={current}
+        onChange={set}
+        endOfDay={end}
+        fullWidth={isMobile}
+        width={sizeConverter(170, 'width')}
+    />
+)
 
-    // Two rows, and each row is a 12-column Grid split evenly between its items, so there is no empty space.
-    // (a customer user has no customer / technician filter, so the first row has fewer items)
-    const row1: Cell[] = [
-        { key: 'states', node: multi('وضعیت', TASK_STATES, value.states, (states) => onChange({ ...value, states })) },
-        { key: 'types', node: multi('نوع', TASK_TYPES, value.types, (types) => onChange({ ...value, types })) },
-        ...(isCustomer ? [] : [{ key: 'customer', node: combo('مشتری', customers, value.customer, (customer) => onChange({ ...value, customer })) }]),
-        { key: 'city', node: combo('شهر', cities, value.city, (city) => onChange({ ...value, city })) },
-        ...(isCustomer ? [] : [{ key: 'assignedTo', node: combo('ارجاع‌شده به', technicians, value.assignedTo, (assignedTo) => onChange({ ...value, assignedTo })) }]),
-        { key: 'serial', node: text('سریال کیوسک', 'kioskSerial') },
-    ]
-    const row2: Cell[] = [
-        { key: 'branchCode', node: text('کد شعبه', 'branchCode') },
-        { key: 'branchName', node: text('نام شعبه', 'branchName') },
-        { key: 'from', node: date('گزارش از', value.from, (from) => onChange({ ...value, from }), false) },
-        { key: 'to', node: date('گزارش تا', value.to, (to) => onChange({ ...value, to }), true) },
-        {
-            key: 'overdue',
-            node: (
-                <ToggleButtonGroup fullWidth size="small" exclusive value={value.overdueOnly ? 'overdue' : 'all'} sx={{ height: inputHeight }}
-                    onChange={(_, v: any) => v && onChange({ ...value, overdueOnly: v === 'overdue' })}>
-                    <ToggleButton value="all">همه</ToggleButton>
-                    <ToggleButton value="overdue">فقط دیرکردها</ToggleButton>
-                </ToggleButtonGroup>
-            ),
-        },
-        {
-            key: 'clear',
-            node: (
-                <Button fullWidth size="small" variant="outlined" startIcon={<FilterAltOffIcon />} disabled={isDefault} onClick={clearAll}
-                    sx={{ height: inputHeight, borderRadius: 2, whiteSpace: 'nowrap' }}>
-                    پاک کردن
-                </Button>
-            ),
-        },
-    ]
-    const cells = (row: Cell[]) =>
-        row.map((c) => <Grid key={c.key} size={{ xs: 12, sm: 6, md: 12 / row.length }}>{c.node}</Grid>)
+// Two rows, and each row is a 12-column Grid split evenly between its items, so there is no empty space.
+// (a customer user has no customer / technician filter, so the first row has fewer items)
+const row1: Cell[] = [
+    { key: 'states', node: multi('وضعیت', TASK_STATES, value.states, (states) => onChange({ ...value, states })) },
+    { key: 'types', node: multi('نوع', TASK_TYPES, value.types, (types) => onChange({ ...value, types })) },
+    ...(isCustomer ? [] : [{ key: 'customer', node: combo('مشتری', customers, value.customer, (customer) => onChange({ ...value, customer })) }]),
+    { key: 'city', node: combo('شهر', cities, value.city, (city) => onChange({ ...value, city })) },
+    ...(isCustomer ? [] : [{ key: 'assignedTo', node: combo('ارجاع‌شده به', technicians, value.assignedTo, (assignedTo) => onChange({ ...value, assignedTo })) }]),
+    { key: 'serial', node: text('سریال کیوسک', 'kioskSerial') },
+]
+const row2: Cell[] = [
+    { key: 'branchCode', node: text('کد شعبه', 'branchCode') },
+    { key: 'branchName', node: text('نام شعبه', 'branchName') },
+    { key: 'from', node: date('گزارش از', value.from, (from) => onChange({ ...value, from }), false) },
+    { key: 'to', node: date('گزارش تا', value.to, (to) => onChange({ ...value, to }), true) },
+    {
+        key: 'overdue',
+        node: (
+            <ToggleButtonGroup fullWidth size="small" exclusive value={value.overdueOnly ? 'overdue' : 'all'} sx={{ height: inputHeight }}
+                onChange={(_, v: any) => v && onChange({ ...value, overdueOnly: v === 'overdue' })}>
+                <ToggleButton value="all">همه</ToggleButton>
+                <ToggleButton value="overdue">فقط دیرکردها</ToggleButton>
+            </ToggleButtonGroup>
+        ),
+    },
+    {
+        key: 'clear',
+        node: (
+            <Button fullWidth size="small" variant="outlined" startIcon={<FilterAltOffIcon />} disabled={isDefault} onClick={clearAll}
+                sx={{ height: inputHeight, borderRadius: 2, whiteSpace: 'nowrap' }}>
+                پاک کردن
+            </Button>
+        ),
+    },
+]
+const cells = (row: Cell[]) =>
+    row.map((c) => <Grid key={c.key} size={{ xs: 12, sm: 6, md: 12 / row.length }}>{c.node}</Grid>)
 
-    return (
-        <Grid
-            container
-            spacing={sizeConverter(8, 'spaceX')}
-            alignItems="center"
-            sx={{ mb: sizeConverter(8, 'spaceY'), p: sizeConverter(8, 'spaceX'), bgcolor: 'background.paper', borderRadius: 2, boxShadow: '0 4px 20px rgba(0,0,0,0.05)' }}
-        >
-            {cells(row1)}
-            {cells(row2)}
-        </Grid>
-    )
+return (
+    <Grid
+        container
+        spacing={sizeConverter(8, 'spaceX')}
+        alignItems="center"
+        sx={{ mb: sizeConverter(8, 'spaceY'), p: sizeConverter(8, 'spaceX'), bgcolor: 'background.paper', borderRadius: 2, boxShadow: '0 4px 20px rgba(0,0,0,0.05)' }}
+    >
+        {cells(row1)}
+        {cells(row2)}
+    </Grid>
+)
 }
 
 export default WorkTaskFilterBar

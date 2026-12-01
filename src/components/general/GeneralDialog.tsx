@@ -297,13 +297,14 @@ const GeneralDialog = ({
             sx: {
                minWidth: width ? width : sizeConverter(600, 'width'),
                borderRadius: isMobile ? 0 : sizeConverter(12, 'radius'),
-               maxHeight: isMobile ? '100%' : '90vh',
+               maxHeight: isMobile ? '100dvh' : '90vh',
                display: 'flex',
                flexDirection: 'column',
+               mt: isMobile ?  sizeConverter(180, 'spaceY'):0,
                overflow: 'hidden',
                backgroundColor: theme.palette.white[2],
                ...(isMobile && {
-                  paddingBottom: sizeConverter(7, 'spaceY'),
+                  paddingBottom: sizeConverter(90, 'spaceY'),
                }),
             },
          }}

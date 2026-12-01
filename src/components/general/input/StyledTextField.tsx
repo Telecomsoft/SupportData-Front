@@ -55,6 +55,50 @@ const StyledTextField = styled(TextField)(({ theme }) => ({
         '&.MuiInputLabel-shrink': { transform: 'translateY(-50%) scale(0.75)' },
     },
     '& .MuiFormHelperText-root': { marginInline: sizeConverter(14, 'width'), marginTop: sizeConverter(4, 'height') },
+
+    //Mobile styles
+
+    [theme.breakpoints.down('md')]: {
+        margin: theme.spacing(1, 0),
+        padding: theme.spacing(0, 1.25),
+
+        '& .MuiOutlinedInput-input': {
+            padding: '14px 16px',
+            fontSize: '1.05rem',
+        },
+
+        '& label': {
+            fontSize: '.8rem',
+            marginTop: '-12px',
+            marginLeft: '10px',
+        },
+
+        '& .MuiInputLabel-shrink': {
+            transform: 'translate(14px, -6px) scale(0.8)',
+        },
+
+        '& .MuiFormHelperText-root': {
+            fontSize: '0.6rem',
+            marginTop: '4px',
+        },
+
+        '& .MuiOutlinedInput-root': {
+            borderRadius: '12px',
+
+            '& fieldset': {
+                borderWidth: '1.5px',
+            },
+
+            '&.Mui-focused fieldset': {
+                borderWidth: '2px',
+                borderColor: theme.palette.primary.main,
+            },
+
+            '&:hover fieldset': {
+                borderColor: theme.palette.primary.main,
+            },
+        },
+    },
 }))
 
 export default StyledTextField

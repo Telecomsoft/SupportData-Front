@@ -5,14 +5,13 @@ import StyledTextField from '@components/general/input/StyledTextField'
 
 type Props = {
     label: string
-    /** the picked day as a local ISO string ("2026-11-12T00:00:00"), or null when empty */
     value: string | null
     onChange: (iso: string | null) => void
-    /** true for a "to" date: the day is sent as 23:59:59 instead of 00:00:00 */
     endOfDay?: boolean
     width?: number | string
+    /** تمام عرض والد؛ روی موبایل true بده تا width نادیده گرفته شود */
+    fullWidth?: boolean
 }
-
 const pad = (n: number) => String(n).padStart(2, '0')
 
 /** The picked Jalali day as a local ISO string. No timezone shift: the day the user sees is the day the server gets. */
@@ -26,17 +25,18 @@ export const toIsoDay = (d: DateObject, endOfDay = false) => {
  * It uses the date picker's render function, so only the props a text field understands reach the input
  * (passing the picker's own props to a TextField printed "React does not recognize the openCalendar prop").
  */
-const JalaliFilterDate = ({ label, value, onChange, endOfDay = false, width = 140 }: Props) => (
+const JalaliFilterDate = ({ label, value, onChange, endOfDay = false, width = 140, fullWidth = false }: Props) => (
     <DatePicker
         calendar={persian}
         locale={persian_fa}
         value={value ? new Date(value) : ''}
         onChange={(d: DateObject | null) => onChange(d instanceof DateObject ? toIsoDay(d, endOfDay) : null)}
+        containerStyle={fullWidth ? { width: '100%' } : undefined}
         render={(text, openCalendar, handleValueChange) => (
             <StyledTextField
                 size="small"
                 label={label}
-                sx={{ width }}
+                sx={{ width: fullWidth ? '100%' : width, minWidth: 0 }}
                 value={text}
                 onFocus={openCalendar}
                 onChange={handleValueChange}

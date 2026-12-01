@@ -15,6 +15,7 @@ import RefreshIcon from '@mui/icons-material/Refresh'
 import RankBars, { RankItem as Item } from '@components/general/RankBars'
 import CustomCircularProgress from '@components/general/CustomCircularProgress'
 import { useGetData } from '@hooks/useGetData'
+import { useDevice } from '@hooks/useDevice'
 import { useUserScope } from '@hooks/useUserScope'
 import { useAccessCheck } from '@utility/accessCheck'
 import { num } from '@components/section/statements/statementFormat'
@@ -22,6 +23,25 @@ import { TASK_STATES, TASK_STATE_COLOR } from '@src/data/type/lookups'
 
 type Dict = Record<string, string>
 type Tone = 'primary' | 'error' | 'warning' | 'success' | 'info'
+
+/**
+ * Page container. On phones the page is its own scroll area that fills the space between the app header
+ * and the bottom navigation, so the last cards are never hidden behind the navigation and can be scrolled to.
+ * The two CSS variables are the same ones the bank-draft sheets use; the numbers are the fallbacks
+ * (top bar + page title, bottom navigation). Set the variables once in the layout, or adjust them here.
+ */
+const pageSx = (isMobile: boolean) => ({
+    width: '100%',
+    boxSizing: 'border-box',
+    p: { xs: 1.5, md: 3 },
+    pb: { xs: 3, md: 10 },
+    ...(isMobile ? {
+        height: 'calc(100dvh - var(--app-top-offset, 96px) - var(--app-bottom-offset, 57px))',
+        overflowY: 'auto',
+        overscrollBehavior: 'contain',
+        WebkitOverflowScrolling: 'touch',
+    } : {}),
+}) as const
 
 /** One number on the page. A click opens the list it counts (when the user may open it). */
 const StatCard = ({ label, value, hint, icon, tone = 'primary', to }: { label: string; value: string; hint?: string; icon: ReactNode; tone?: Tone; to?: string }) => {
@@ -31,11 +51,12 @@ const StatCard = ({ label, value, hint, icon, tone = 'primary', to }: { label: s
             elevation={0}
             onClick={to ? () => navigate({ to }) : undefined}
             sx={(t) => ({
-                p: 2,
+                p: { xs: 1.25, sm: 2 },
                 height: '100%',
+                minWidth: 0,
                 display: 'flex',
                 alignItems: 'center',
-                gap: 2,
+                gap: { xs: 1, sm: 2 },
                 borderRadius: 3,
                 border: '1px solid',
                 borderColor: 'divider',
@@ -46,29 +67,34 @@ const StatCard = ({ label, value, hint, icon, tone = 'primary', to }: { label: s
         >
             <Box
                 sx={(t) => ({
-                    width: 46, height: 46, flexShrink: 0, borderRadius: '50%', display: 'grid', placeItems: 'center',
+                    width: { xs: 36, sm: 46 }, height: { xs: 36, sm: 46 }, flexShrink: 0, borderRadius: '50%', display: 'grid', placeItems: 'center',
                     color: t.palette[tone].main, bgcolor: `${t.palette[tone].main}18`,
+                    '& svg': { fontSize: { xs: 20, sm: 24 } },
                 })}
             >
                 {icon}
             </Box>
             <Box sx={{ minWidth: 0 }}>
-                <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.4 }}>{label}</Typography>
-                <Typography variant="h5" fontWeight={700} sx={{ lineHeight: 1.3, color: tone === 'primary' ? 'text.primary' : `${tone}.main` }}>{value}</Typography>
-                {hint && <Typography variant="caption" color="text.secondary">{hint}</Typography>}
+                <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.4, fontSize: { xs: '0.72rem', sm: '0.875rem' } }}>{label}</Typography>
+                <Typography
+                    variant="h5"
+                    fontWeight={700}
+                    sx={{ lineHeight: 1.3, fontSize: { xs: '1.05rem', sm: '1.5rem' }, color: tone === 'primary' ? 'text.primary' : `${tone}.main` }}
+                >{value}</Typography>
+                {hint && <Typography variant="caption" color="text.secondary" sx={{ fontSize: { xs: '0.65rem', sm: '0.75rem' } }}>{hint}</Typography>}
             </Box>
         </Paper>
     )
 }
 
-const SkeletonPage = () => (
-    <Box sx={{ width: '100%', p: { xs: 2, md: 3 } }}>
+const SkeletonPage = ({ isMobile }: { isMobile: boolean }) => (
+    <Box sx={pageSx(isMobile)}>
         <Skeleton width={140} height={36} sx={{ mb: 2 }} />
-        <Grid container spacing={2} sx={{ mb: 2 }}>
-            {Array.from({ length: 4 }).map((_, i) => <Grid key={i} size={{ xs: 12, sm: 6, lg: 3 }}><Skeleton variant="rounded" height={92} /></Grid>)}
+        <Grid container spacing={{ xs: 1.25, md: 2 }} sx={{ mb: 2 }}>
+            {Array.from({ length: 4 }).map((_, i) => <Grid key={i} size={{ xs: 6, lg: 3 }}><Skeleton variant="rounded" height={isMobile ? 68 : 92} /></Grid>)}
         </Grid>
-        <Grid container spacing={2}>
-            {Array.from({ length: 2 }).map((_, i) => <Grid key={i} size={{ xs: 12, md: 6 }}><Skeleton variant="rounded" height={260} /></Grid>)}
+        <Grid container spacing={{ xs: 1.25, md: 2 }}>
+            {Array.from({ length: 2 }).map((_, i) => <Grid key={i} size={{ xs: 12, md: 6 }}><Skeleton variant="rounded" height={isMobile ? 200 : 260} /></Grid>)}
         </Grid>
     </Box>
 )
@@ -80,17 +106,18 @@ const SkeletonPage = () => (
  */
 const DashboardPage = () => {
     const theme = useTheme()
+    const { isMobile } = useDevice()
     const { isCustomer } = useUserScope()
     const { accessCheck } = useAccessCheck()
     const dashboard = useGetData<any>('api/Report/Dashboard', 'rp-dashboard')
     // the state names come from the server (shared cache key with the work task screens); the built-in list is the fallback
     const enums = useGetData<{ states?: Dict }>('api/WorkTask/Lookups', 'wt-enums')
 
-    if (dashboard.isLoading) return <SkeletonPage />
+    if (dashboard.isLoading) return <SkeletonPage isMobile={isMobile} />
     const d = dashboard.data?.value
     if (!d) {
         return (
-            <Alert severity="error" sx={{ m: 3 }} action={<Button color="inherit" size="small" onClick={() => dashboard.refetch()}>تلاش دوباره</Button>}>
+            <Alert severity="error" sx={{ m: { xs: 1.5, md: 3 } }} action={<Button color="inherit" size="small" onClick={() => dashboard.refetch()}>تلاش دوباره</Button>}>
                 {dashboard.data?.errorMessage ?? 'دریافت داشبورد انجام نشد'}
             </Alert>
         )
@@ -114,27 +141,29 @@ const DashboardPage = () => {
     const updated = new Date(dashboard.dataUpdatedAt).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' })
 
     return (
-        <Box sx={{ width: '100%', p: { xs: 2, md: 3 }, pb: 10 }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2.5 }}>
+        <Box sx={pageSx(isMobile)}>
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: { xs: 1.5, md: 2.5 } }}>
                 <Box>
-                    <Typography variant="h6" fontWeight={700}>داشبورد</Typography>
-                    <Typography variant="caption" color="text.secondary">آخرین بروزرسانی: {updated}</Typography>
+                    <Typography variant="h6" fontWeight={700} sx={{ fontSize: { xs: '1rem', md: '1.25rem' } }}>داشبورد</Typography>
+                    <Typography variant="caption" color="text.secondary" sx={{ fontSize: { xs: '0.68rem', md: '0.75rem' } }}>آخرین بروزرسانی: {updated}</Typography>
                 </Box>
                 <Tooltip title="بروزرسانی">
                     <span>
-                        <IconButton onClick={() => dashboard.refetch()} disabled={dashboard.isFetching} aria-label="بروزرسانی">
+                        <IconButton onClick={() => dashboard.refetch()} disabled={dashboard.isFetching} aria-label="بروزرسانی" size={isMobile ? 'small' : 'medium'}>
                             {dashboard.isFetching ? <CustomCircularProgress thickness={3} size={20} /> : <RefreshIcon />}
                         </IconButton>
                     </span>
                 </Tooltip>
             </Box>
 
-            {/* every number is the same size; the row wraps by the width of the screen */}
+            {/* every number is the same size; on phones two cards per row, a lone last card takes the full row */}
             <Box sx={{
-                display: 'grid', gap: 2, mb: 2.5, gridTemplateColumns: 'repeat(12, 1fr)',
-                '& > *': { gridColumn: { xs: 'span 12', sm: 'span 6', lg: 'span 3' } },
+                display: 'grid', gap: { xs: 1.25, sm: 2 }, mb: { xs: 1.5, md: 2.5 }, gridTemplateColumns: 'repeat(12, 1fr)',
+                '& > *': { gridColumn: { xs: 'span 6', sm: 'span 6', lg: 'span 3' } },
                 // the second row of three (a customer has one card there) shares the width evenly
-                '& > *:nth-of-type(n+5)': { gridColumn: { xs: 'span 12', sm: 'span 6', lg: isCustomer ? 'span 12' : 'span 4' } },
+                '& > *:nth-of-type(n+5)': { gridColumn: { xs: 'span 6', sm: 'span 6', lg: isCustomer ? 'span 12' : 'span 4' } },
+                // an odd number of cards: the last one fills its row on small screens
+                '& > *:last-child:nth-of-type(odd)': { gridColumn: { xs: 'span 12', sm: 'span 12' } },
             }}>
                 <StatCard label="فعالیت‌های باز" value={num(openTotal)} icon={<AssignmentIcon />} tone="primary" to={link(111, '/workTasksList')} />
                 <StatCard
@@ -158,7 +187,7 @@ const DashboardPage = () => {
                 {!isCustomer && <StatCard label="تعمیرات باز" value={num(d.repairsOpen)} icon={<BuildIcon />} tone="primary" to={link(113, '/repairsList')} />}
             </Box>
 
-            <Grid container spacing={2}>
+            <Grid container spacing={{ xs: 1.25, md: 2 }}>
                 <Grid size={{ xs: 12, md: 6 }}><RankBars title="فعالیت‌های باز بر اساس وضعیت" data={byState} /></Grid>
                 <Grid size={{ xs: 12, md: 6 }}><RankBars title="فعالیت‌های باز بر اساس تکنسین" subtitle="بیشترین بار کاری در بالا" data={byTech} /></Grid>
                 {!isCustomer && (
