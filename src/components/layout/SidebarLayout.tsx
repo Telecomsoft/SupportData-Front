@@ -145,7 +145,7 @@ const SidebarLayout = ({ setIsOpen, isOpen }: SidebarLayoutProp) => {
             <Grid container size={12} onClick={() => setIsOpen(p => !p)} justifyContent={'center'} alignItems={'center'} sx={{ flexWrap: 'nowrap', height: '10%', cursor: 'pointer' }}>
                <Typography variant={'header'} sx={{ color: 'white.1', fontFamily: 'yekanBold', fontSize: sizeConverter(16) }}>
                   <HeadsetMicIcon sx={{ fontSize: sizeConverter(20), mr: 1 }} />
-                  {isOpen ? 'KIOSK SUPPORT INFO ' : ""}
+                  {isOpen ? 'KIOSK SUPPORT ' : ""}
                </Typography>
             </Grid>
 

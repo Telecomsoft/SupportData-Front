@@ -17,7 +17,7 @@ export const DRAFT_TEXT = {
     allBranches: 'همهٔ شعبه‌ها',
     draftsTitle: 'پیش‌نویس‌های بانک پاسارگاد',
     serviceTitle: 'میز خدمت پاسارگاد',
-    bankDrafts: 'پیش‌نویس‌های بانک',
+    bankDrafts: 'پیش‌نویس‌ها',
     lastPoll: 'آخرین بررسی موفق',
     login: 'ورود به بانک',
     retry: 'تلاش دوباره',

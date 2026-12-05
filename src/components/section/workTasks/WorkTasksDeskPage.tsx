@@ -280,12 +280,14 @@ export default function WorkTasksDeskPage({
                 display: 'flex',
                 flexDirection: 'column',
                 height: isMobile ? `calc(100dvh - ${MOBILE_CONTENT_OFFSET}px)` : 'calc(100dvh - 100px)',
-                // موبایل: صفحه ثابت است و فقط لیست کارت‌ها اسکرول می‌شود
-                overflowY: isMobile ? 'hidden' : 'visible',
+                // موبایل: کل صفحه اسکرول می‌خورد (layout والد اسکرول ندارد، پس خود این Box اسکرول‌کننده است)
+                // دسکتاپ: صفحه ثابت است و فقط لیست کارت‌ها اسکرول می‌شود
+                overflowY: isMobile ? 'auto' : 'visible',
                 overflowX: 'hidden',
                 overscrollBehavior: 'contain',
                 // layout موبایل خودش px: 2 می‌دهد، پس اینجا دوباره padding نمی‌گذاریم
-                py: isMobile ? 0.25 : { xs: 1.25, sm: 2 },
+                pt: isMobile ? 0.25 : { xs: 1.25, sm: 2 },
+                pb: isMobile ? 1 : { xs: 1.25, sm: 2 },
                 px: isMobile ? 0 : { xs: 1.25, sm: 2, lg: 3 },
             }}
         >
@@ -294,8 +296,9 @@ export default function WorkTasksDeskPage({
                     width: '100%',
                     maxWidth: 1560,
                     mx: 'auto',
-                    flex: 1,
-                    minHeight: 0,
+                    // موبایل: ارتفاع از محتوا می‌آید (auto)؛ دسکتاپ: فضای باقی‌مانده را پر می‌کند
+                    flex: isMobile ? 'none' : 1,
+                    minHeight: isMobile ? 'auto' : 0,
                     display: 'flex',
                     flexDirection: 'column',
                 }}
@@ -435,7 +438,7 @@ export default function WorkTasksDeskPage({
                     />
                 </Box>
 
-                {/* کانتینر اصلی صف کارها */}
+                {/* کانتینر اصلی صف کارها: ارتفاعش خودکار است (موبایل: با محتوا بزرگ می‌شود) */}
                 <Paper
                     component="section"
                     aria-labelledby="work-task-queue-title"
@@ -443,16 +446,17 @@ export default function WorkTasksDeskPage({
                     sx={(theme) => ({
                         display: 'flex',
                         flexDirection: 'column',
-                        // موبایل: باکس صف همه‌ی فضای باقی‌مانده را می‌گیرد تا فقط لیست داخلش اسکرول شود
-                        flex: isMobile ? 1 : 'none',
-                        minHeight: isMobile ? 0 : 'auto',
+                        flex: 'none',
+                        height: 'auto',
+                        minHeight: 'auto',
                         border: '1px solid',
                         borderColor: alpha(theme.palette.divider, 0.55),
                         borderRadius: isMobile ? 3 : 3.5,
                         bgcolor: theme.palette.mode === 'dark' ? alpha(theme.palette.background.paper, 0.75) : alpha('#FFFFFF', 0.85),
                         backdropFilter: 'blur(12px)',
                         boxShadow: '0 8px 32px -4px rgba(15, 23, 42, 0.04)',
-                        overflow: 'hidden',
+                        // دسکتاپ: گوشه‌های باکس لیست را گرد می‌برد؛ موبایل: محتوا آزاد است
+                        overflow: isMobile ? 'visible' : 'hidden',
                     })}
                 >
                     <Stack
@@ -498,18 +502,17 @@ export default function WorkTasksDeskPage({
                         </Box>
                     )}
 
-                    {/* ناحیه کارت‌ها: دسکتاپ = اسکرول اختصاصی، موبایل = با کل صفحه اسکرول می‌شود */}
+                    {/* ناحیه کارت‌ها: دسکتاپ = اسکرول اختصاصی، موبایل = بدون اسکرول (کل صفحه اسکرول می‌شود) */}
                     <Box
                         role="region"
                         tabIndex={0}
                         aria-label={laneTitle[search.lane]}
                         onKeyDown={handleListKeyDown}
                         sx={(theme) => ({
-                            flex: 1,
-                            minHeight: 0,
-                            // موبایل: ارتفاع از باکس والد می‌آید؛ دسکتاپ: سقف قبلی
+                            flex: isMobile ? 'none' : 1,
+                            minHeight: isMobile ? 'auto' : 0,
                             maxHeight: isMobile ? 'none' : { xs: '56vh', sm: '60vh', lg: 'calc(100dvh - 320px)' },
-                            overflowY: 'auto',
+                            overflowY: isMobile ? 'visible' : 'auto',
                             overscrollBehavior: 'contain',
                             px: isMobile ? 1 : { xs: 1.25, sm: 2 },
                             py: 0.5,

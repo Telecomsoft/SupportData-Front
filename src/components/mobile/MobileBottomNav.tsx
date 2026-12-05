@@ -21,8 +21,6 @@ export default function MobileBottomNav() {
         [accessCheck]
     );
 
-    console.log('menu', menuItems)
-
     const activeIndex = menuItems?.findIndex(
         (item) =>
             location.pathname === item.link ||
@@ -71,6 +69,12 @@ export default function MobileBottomNav() {
                             key={item.value}
                             label={item.name}
                             icon={<Icon />}
+                            sx={{
+                                '& .MuiBottomNavigationAction-label': {
+                                    fontSize: '0.7rem',
+                                    fontweight: 'bold',
+                                },
+                            }}
                         />
                     );
                 })}
