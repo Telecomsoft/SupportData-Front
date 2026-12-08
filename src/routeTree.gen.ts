@@ -14,6 +14,7 @@ import { Route as rootRoute } from './routes/__root'
 import { Route as IndexImport } from './routes/index'
 import { Route as workTasksWorkTasksListImport } from './routes/(workTasks)/workTasksList'
 import { Route as workTasksWorkTasksDeskImport } from './routes/(workTasks)/workTasksDesk'
+import { Route as workTasksPeriodicVisitsImport } from './routes/(workTasks)/periodicVisits'
 import { Route as systemManagementUsersImport } from './routes/(systemManagement)/users'
 import { Route as systemManagementPermissionsImport } from './routes/(systemManagement)/permissions'
 import { Route as systemManagementMobileListSystemManagementImport } from './routes/(systemManagement)/mobileListSystemManagement'
@@ -62,6 +63,12 @@ const workTasksWorkTasksListRoute = workTasksWorkTasksListImport.update({
 const workTasksWorkTasksDeskRoute = workTasksWorkTasksDeskImport.update({
   id: '/(workTasks)/workTasksDesk',
   path: '/workTasksDesk',
+  getParentRoute: () => rootRoute,
+} as any)
+
+const workTasksPeriodicVisitsRoute = workTasksPeriodicVisitsImport.update({
+  id: '/(workTasks)/periodicVisits',
+  path: '/periodicVisits',
   getParentRoute: () => rootRoute,
 } as any)
 
@@ -443,6 +450,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof systemManagementUsersImport
       parentRoute: typeof rootRoute
     }
+    '/(workTasks)/periodicVisits': {
+      id: '/(workTasks)/periodicVisits'
+      path: '/periodicVisits'
+      fullPath: '/periodicVisits'
+      preLoaderRoute: typeof workTasksPeriodicVisitsImport
+      parentRoute: typeof rootRoute
+    }
     '/(workTasks)/workTasksDesk': {
       id: '/(workTasks)/workTasksDesk'
       path: '/workTasksDesk'
@@ -524,6 +538,7 @@ export interface FileRoutesByFullPath {
   '/mobileListSystemManagement': typeof systemManagementMobileListSystemManagementRoute
   '/permissions': typeof systemManagementPermissionsRoute
   '/users': typeof systemManagementUsersRoute
+  '/periodicVisits': typeof workTasksPeriodicVisitsRoute
   '/workTasksDesk': typeof workTasksWorkTasksDeskRoute
   '/workTasksList': typeof workTasksWorkTasksListRoute
   '/kioskDetail/$kioskId': typeof kiosksKioskDetailKioskIdRoute
@@ -560,6 +575,7 @@ export interface FileRoutesByTo {
   '/mobileListSystemManagement': typeof systemManagementMobileListSystemManagementRoute
   '/permissions': typeof systemManagementPermissionsRoute
   '/users': typeof systemManagementUsersRoute
+  '/periodicVisits': typeof workTasksPeriodicVisitsRoute
   '/workTasksDesk': typeof workTasksWorkTasksDeskRoute
   '/workTasksList': typeof workTasksWorkTasksListRoute
   '/kioskDetail/$kioskId': typeof kiosksKioskDetailKioskIdRoute
@@ -597,6 +613,7 @@ export interface FileRoutesById {
   '/(systemManagement)/mobileListSystemManagement': typeof systemManagementMobileListSystemManagementRoute
   '/(systemManagement)/permissions': typeof systemManagementPermissionsRoute
   '/(systemManagement)/users': typeof systemManagementUsersRoute
+  '/(workTasks)/periodicVisits': typeof workTasksPeriodicVisitsRoute
   '/(workTasks)/workTasksDesk': typeof workTasksWorkTasksDeskRoute
   '/(workTasks)/workTasksList': typeof workTasksWorkTasksListRoute
   '/(kiosks)/kioskDetail/$kioskId': typeof kiosksKioskDetailKioskIdRoute
@@ -635,6 +652,7 @@ export interface FileRouteTypes {
     | '/mobileListSystemManagement'
     | '/permissions'
     | '/users'
+    | '/periodicVisits'
     | '/workTasksDesk'
     | '/workTasksList'
     | '/kioskDetail/$kioskId'
@@ -670,6 +688,7 @@ export interface FileRouteTypes {
     | '/mobileListSystemManagement'
     | '/permissions'
     | '/users'
+    | '/periodicVisits'
     | '/workTasksDesk'
     | '/workTasksList'
     | '/kioskDetail/$kioskId'
@@ -705,6 +724,7 @@ export interface FileRouteTypes {
     | '/(systemManagement)/mobileListSystemManagement'
     | '/(systemManagement)/permissions'
     | '/(systemManagement)/users'
+    | '/(workTasks)/periodicVisits'
     | '/(workTasks)/workTasksDesk'
     | '/(workTasks)/workTasksList'
     | '/(kiosks)/kioskDetail/$kioskId'
@@ -742,6 +762,7 @@ export interface RootRouteChildren {
   systemManagementMobileListSystemManagementRoute: typeof systemManagementMobileListSystemManagementRoute
   systemManagementPermissionsRoute: typeof systemManagementPermissionsRoute
   systemManagementUsersRoute: typeof systemManagementUsersRoute
+  workTasksPeriodicVisitsRoute: typeof workTasksPeriodicVisitsRoute
   workTasksWorkTasksDeskRoute: typeof workTasksWorkTasksDeskRoute
   workTasksWorkTasksListRoute: typeof workTasksWorkTasksListRoute
   kiosksKioskDetailKioskIdRoute: typeof kiosksKioskDetailKioskIdRoute
@@ -779,6 +800,7 @@ const rootRouteChildren: RootRouteChildren = {
     systemManagementMobileListSystemManagementRoute,
   systemManagementPermissionsRoute: systemManagementPermissionsRoute,
   systemManagementUsersRoute: systemManagementUsersRoute,
+  workTasksPeriodicVisitsRoute: workTasksPeriodicVisitsRoute,
   workTasksWorkTasksDeskRoute: workTasksWorkTasksDeskRoute,
   workTasksWorkTasksListRoute: workTasksWorkTasksListRoute,
   kiosksKioskDetailKioskIdRoute: kiosksKioskDetailKioskIdRoute,
@@ -829,6 +851,7 @@ export const routeTree = rootRoute
         "/(systemManagement)/mobileListSystemManagement",
         "/(systemManagement)/permissions",
         "/(systemManagement)/users",
+        "/(workTasks)/periodicVisits",
         "/(workTasks)/workTasksDesk",
         "/(workTasks)/workTasksList",
         "/(kiosks)/kioskDetail/$kioskId",
@@ -915,6 +938,9 @@ export const routeTree = rootRoute
     },
     "/(systemManagement)/users": {
       "filePath": "(systemManagement)/users.tsx"
+    },
+    "/(workTasks)/periodicVisits": {
+      "filePath": "(workTasks)/periodicVisits.tsx"
     },
     "/(workTasks)/workTasksDesk": {
       "filePath": "(workTasks)/workTasksDesk.tsx"
