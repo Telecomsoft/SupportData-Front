@@ -13,16 +13,10 @@ export const PERSONNEL_TYPES: Option[] = USER_TYPES.map((t) => (t.id === 5 ? { i
 
 // SDConstants._TASKTYPE_*
 export const TASK_TYPES: Option[] = [
-    { id: 1001, name: 'نصب' },
+    { id: 1001, name: 'نصب و راه اندازی' },
     { id: 1002, name: 'خرابی' },
-    { id: 1003, name: 'بازدید' },
-    { id: 2002, name: 'خرابی و بازدید' },
-    { id: 2003, name: 'بروزرسانی' },
-    { id: 2004, name: 'در حال تست' },
-    { id: 2005, name: 'پرستاری' },
-    { id: 2006, name: 'بی مورد' },
-    { id: 2007, name: 'نصب فیزیکی' },
-    { id: 2008, name: 'نظارت بر حمل و جابجایی' },
+    { id: 1003, name: 'بازدید دوره ای' },
+    { id: 1004, name: 'سایر' },
 ]
 
 // SDConstants._WARRANTYSTART_*
@@ -43,18 +37,24 @@ export const VISIT_START_MODES: Option[] = [
 export const nameOf = (list: Option[], id?: number | null) => list.find((o) => o.id === id)?.name ?? ''
 
 // ─── Work tasks (SDConstants._TASKSTATE_*, _WORKMODE_*, _TASKLOG_*) ─────────────────────────────
-export const TASK_STATE = { NEW: 1, ASSIGNED: 2, CANCELLED: 3, IN_PROGRESS: 4, WAITING_PARTS: 5, FINISHED: 7, APPROVED: 8 } as const
+export const TASK_STATE = { DRAFT: 11, NEW: 1, ASSIGNED: 2, DONE: 12, FINISHED: 13 } as const
 
 export const TASK_STATES: Option[] = [
-    { id: 1, name: 'جدید' },
-    { id: 2, name: 'ارجاع شده' },
+    { id: TASK_STATE.DRAFT, name: 'پیش نویس' },
+    { id: TASK_STATE.NEW, name: 'جدید' },
+    { id: TASK_STATE.ASSIGNED, name: 'ارجاع شده' },
+    { id: TASK_STATE.DONE, name: 'انجام شده' },
+    { id: TASK_STATE.FINISHED, name: 'اتمام' },
+]
+
+export const TASK_HISTORY_STATES: Option[] = [
+    ...TASK_STATES,
+    { id: 3, name: 'انصراف' },
     { id: 4, name: 'در حال انجام' },
     { id: 5, name: 'در انتظار قطعه' },
+    { id: 6, name: 'منتظر آمادگی مشتری' },
     { id: 7, name: 'اتمام' },
     { id: 8, name: 'تایید نهایی' },
-    { id: 3, name: 'انصراف' },
-    // only in the history of tasks migrated from the old app: no task is in these now and none can be moved into them
-    { id: 6, name: 'منتظر آمادگی مشتری' },
     { id: 9, name: 'مراجعه شده' },
     { id: 10, name: 'مراجعه شده، منتظر برگه' },
 ]
@@ -76,31 +76,27 @@ export const TASK_LOG_KINDS: Option[] = [
     { id: 5, name: 'پیوست' },
 ]
 
-export const isTaskClosed = (state?: number | null) => state === 3 || state === 7 || state === 8
+export const isTaskClosed = (state?: number | null) => state === TASK_STATE.FINISHED
+export const isTaskAssignable = (state: number) => state === TASK_STATE.NEW || state === TASK_STATE.ASSIGNED
 
 type ChipColor = 'default' | 'primary' | 'secondary' | 'error' | 'info' | 'success' | 'warning'
-export const TASK_STATE_COLOR: Record<number, ChipColor> = { 1: 'info', 2: 'primary', 3: 'default', 4: 'warning', 5: 'warning', 7: 'success', 8: 'success' }
+export const TASK_STATE_COLOR: Record<number, ChipColor> = {
+    [TASK_STATE.DRAFT]: 'default', [TASK_STATE.NEW]: 'info', [TASK_STATE.ASSIGNED]: 'primary',
+    [TASK_STATE.DONE]: 'secondary', [TASK_STATE.FINISHED]: 'success',
+}
 
-/**
- * Mirrors WorkTaskWorkflow.Transitions on the server (From, To, operation permission; 0 = none).
- * The server decides for real; this only decides which buttons to show. The move to "assigned" is not here:
- * it needs a technician, so it goes through the "assign" dialog.
- */
 export const TASK_TRANSITIONS: { from: number; to: number; permission: number; label: string; confirm: string }[] = [
-    { from: 1, to: 3, permission: 204, label: 'انصراف', confirm: 'فعالیت لغو شود؟' },
-    { from: 1, to: 7, permission: 205, label: 'اتمام (حل تلفنی)', confirm: 'فعالیت تمام شود؟' },
-    { from: 2, to: 4, permission: 0, label: 'شروع کار', confirm: 'کار روی فعالیت شروع شود؟' },
-    { from: 2, to: 3, permission: 204, label: 'انصراف', confirm: 'فعالیت لغو شود؟' },
-    { from: 2, to: 7, permission: 205, label: 'اتمام', confirm: 'فعالیت تمام شود؟' },
-    { from: 4, to: 5, permission: 0, label: 'در انتظار قطعه', confirm: 'فعالیت در انتظار قطعه قرار گیرد؟' },
-    { from: 5, to: 4, permission: 0, label: 'ادامه کار', confirm: 'کار دوباره ادامه پیدا کند؟' },
-    { from: 4, to: 3, permission: 204, label: 'انصراف', confirm: 'فعالیت لغو شود؟' },
-    { from: 4, to: 7, permission: 205, label: 'اتمام', confirm: 'فعالیت تمام شود؟' },
-    { from: 7, to: 8, permission: 206, label: 'تایید نهایی', confirm: 'فعالیت تایید نهایی شود؟' },
-    { from: 7, to: 4, permission: 206, label: 'بازگشت برای اصلاح', confirm: 'فعالیت برای اصلاح به «در حال انجام» برگردد؟' },
-    { from: 8, to: 7, permission: 206, label: 'لغو تایید نهایی', confirm: 'تایید نهایی برداشته شود؟' },
+    { from: TASK_STATE.DRAFT, to: TASK_STATE.NEW, permission: 0, label: 'ثبت دستورکار', confirm: 'پیش نویس ثبت شود؟' },
+    { from: TASK_STATE.NEW, to: TASK_STATE.ASSIGNED, permission: 203, label: 'ارجاع', confirm: 'دستورکار ارجاع شود؟' },
+    { from: TASK_STATE.NEW, to: TASK_STATE.DRAFT, permission: 204, label: 'بازگشت به پیش نویس', confirm: 'دستورکار به پیش نویس برگردد؟' },
+    { from: TASK_STATE.NEW, to: TASK_STATE.DONE, permission: 205, label: 'انجام شده', confirm: 'انجام کار ثبت شود؟' },
+    { from: TASK_STATE.ASSIGNED, to: TASK_STATE.DRAFT, permission: 204, label: 'بازگشت به پیش نویس', confirm: 'دستورکار به پیش نویس برگردد؟' },
+    { from: TASK_STATE.ASSIGNED, to: TASK_STATE.DONE, permission: 205, label: 'انجام شده', confirm: 'انجام کار ثبت شود؟' },
+    { from: TASK_STATE.DONE, to: TASK_STATE.FINISHED, permission: 206, label: 'اتمام', confirm: 'دستورکار نهایی شود؟' },
+    { from: TASK_STATE.DONE, to: TASK_STATE.NEW, permission: 206, label: 'بازگشت به جدید', confirm: 'دستورکار برای اصلاح به وضعیت جدید برگردد؟' },
+    { from: TASK_STATE.DONE, to: TASK_STATE.ASSIGNED, permission: 206, label: 'بازگشت برای اصلاح', confirm: 'دستورکار به مسئول فعلی برگردد؟' },
+    { from: TASK_STATE.FINISHED, to: TASK_STATE.DONE, permission: 206, label: 'بازگشایی', confirm: 'دستورکار بازگشایی شود؟' },
 ]
-
 
 // ─── Repairs (SDConstants._REPAIRSTATE_*) ───────────────────────────────────────────────────────
 export const REPAIR_STATE = { RECEIVED: 1, ASSIGNED: 2, IN_REPAIR: 3, REPAIRED: 8, NOT_REPAIRABLE: 9, RETURNED: 10 } as const

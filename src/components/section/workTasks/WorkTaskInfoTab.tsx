@@ -1,89 +1,51 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-import Grid from '@mui/material/Grid2'
-import { Box, Divider, Typography } from '@mui/material'
+import { Box } from '@mui/material'
 import { dateFn } from '@utility/dateConverter'
-import { nameOf, WORK_MODES } from '@src/data/type/lookups'
 import { num } from '@components/section/statements/statementFormat'
+import { WorkTaskField, WorkTaskSection, workTaskGrid } from './WorkTaskSection'
 
-const date = (d?: string | null) => (d ? dateFn(d) : '-')
-const text = (v?: string | number | null) => (v === null || v === undefined || v === '' ? '-' : String(v))
-
-type Props = {
-    task: any
-    contractorName?: string
-    workItemNames: string[]
-    isCustomer: boolean
+type KioskInfo = {
+    modelName?: string; branchCode?: string; branchName?: string; city?: string; address?: string; distanceKm: number
+    isUnderWarranty: boolean; warrantyEndDate?: string; warrantyByCall: boolean; warrantyByVisit: boolean; warrantyByPart: boolean
+    periodicVisitActive: boolean; periodicVisitDays?: number; lastVisitAt?: string; nextVisitAt?: string
 }
 
-/** The task's details, read-only. */
-const WorkTaskInfoTab = ({ task, contractorName, workItemNames, isCustomer }: Props) => {
-    const groups: { title: string; rows: [string, string][] }[] = [
-        {
-            title: 'مشخصات',
-            rows: [
-                ['شماره', text(task.id)], ['نوع', text(task.typeName)], ['وضعیت', text(task.stateName)],
-                ['نحوه‌ی انجام', text(nameOf(WORK_MODES, task.workMode))], ['کیوسک', text(task.kioskSerial)], ['مشتری', text(task.customerName)],
-                ['ارجاع‌شده به', text(task.assignedToName)], ['پیمانکار', text(contractorName)],
-                ['فرم سرویس', task.serviceFormReceived ? 'دریافت شده' : 'دریافت نشده'],
-            ],
-        },
-        {
-            title: 'تاریخ‌ها',
-            rows: [
-                ['زمان گزارش', date(task.reportedAt)], ['زمان ثبت', date(task.createdAt)], ['مهلت', date(task.dueAt)],
-                ['زمان اتمام', date(task.finishedAt)], ['زمان تایید', date(task.approvedAt)],
-                ['روز تاخیر', num(task.delayDays)], ['تعداد مراجعه', num(task.numberOfVisits)],
-            ],
-        },
-        { title: 'شرح مشکل', rows: [['', text(task.reportedIssue)]] },
-    ]
+type TaskInfo = {
+    kioskSerial?: string; kioskInfo?: KioskInfo; customerName?: string; reportedAt?: string; dueAt?: string;
+    stateChangedAt?: string; finishedAt?: string; approvedAt?: string; serviceFormReceived: boolean
+}
+
+const date = (value?: string) => value ? dateFn(value) : undefined
+
+const WorkTaskInfoTab = ({ task }: { task: TaskInfo }) => {
+    const kiosk = task.kioskInfo
+    const location = [kiosk?.city, kiosk?.branchName, kiosk?.branchCode, kiosk?.address].filter(Boolean).join('، ')
+    const coverage = kiosk && [
+        kiosk.warrantyByCall && 'تلفنی', kiosk.warrantyByVisit && 'مراجعه', kiosk.warrantyByPart && 'قطعه',
+    ].filter(Boolean).join('، ')
 
     return (
-        <Box>
-            {groups.map((g) => (
-                <Box key={g.title} sx={{ mb: 2 }}>
-                    <Typography variant="subtitle2" fontWeight={700}>{g.title}</Typography>
-                    <Divider sx={{ mb: 1 }} />
-                    <Grid container spacing={1}>
-                        {g.rows.map(([label, value]) => (
-                            <Grid key={label + value} size={{ xs: 12, md: label === '' ? 12 : 4 }}>
-                                {label && <Typography variant="caption" color="text.secondary">{label}</Typography>}
-                                <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>{value}</Typography>
-                            </Grid>
-                        ))}
-                    </Grid>
-                </Box>
-            ))}
-
-            {/* the error knowledge base is internal: the server sends it only to staff */}
-            {!isCustomer && (
-                <Box sx={{ mb: 2 }}>
-                    <Typography variant="subtitle2" fontWeight={700}>تشخیص و راه‌حل</Typography>
-                    <Divider sx={{ mb: 1 }} />
-                    {(task.errors ?? []).length === 0 && !task.diagnosisNote && <Typography variant="body2">-</Typography>}
-                    {(task.errors ?? []).map((e: any) => (
-                        <Box key={e.id} sx={{ mb: 1 }}>
-                            <Typography variant="body2" fontWeight={600}>{e.code} - {e.title} {e.deviceModelName ? `(${e.deviceModelName})` : ''}</Typography>
-                            {e.solution && <Typography variant="body2" color="text.secondary" sx={{ whiteSpace: 'pre-wrap' }}>{e.solution}</Typography>}
-                        </Box>
-                    ))}
-                    {task.diagnosisNote && <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>{task.diagnosisNote}</Typography>}
-                </Box>
-            )}
-
-            <Box sx={{ mb: 2 }}>
-                <Typography variant="subtitle2" fontWeight={700}>کار انجام‌شده</Typography>
-                <Divider sx={{ mb: 1 }} />
-                <Typography variant="body2">{workItemNames.length ? workItemNames.join('، ') : '-'}</Typography>
-                {task.workDoneNote && <Typography variant="body2" color="text.secondary" sx={{ whiteSpace: 'pre-wrap' }}>{task.workDoneNote}</Typography>}
+        <WorkTaskSection title="مشخصات کیوسک و دستورکار">
+            <Box sx={workTaskGrid}>
+                <WorkTaskField label="سریال کیوسک">{task.kioskSerial && <bdi dir="ltr">{task.kioskSerial}</bdi>}</WorkTaskField>
+                <WorkTaskField label="مدل کیوسک">{kiosk?.modelName}</WorkTaskField>
+                <WorkTaskField label="نام مشتری">{task.customerName}</WorkTaskField>
+                <WorkTaskField label="محل نصب">{location || undefined}</WorkTaskField>
+                <WorkTaskField label="فاصله تا مرکز">{kiosk && `${num(kiosk.distanceKm)} کیلومتر`}</WorkTaskField>
+                <WorkTaskField label="وضعیت گارانتی">{kiosk && (kiosk.isUnderWarranty ? 'دارد' : 'ندارد')}</WorkTaskField>
+                <WorkTaskField label="نوع گارانتی">{coverage || undefined}</WorkTaskField>
+                <WorkTaskField label="انقضای گارانتی">{date(kiosk?.warrantyEndDate)}</WorkTaskField>
+                <WorkTaskField label="بازدید دوره ای">{kiosk && (kiosk.periodicVisitActive ? 'دارد' : 'ندارد')}</WorkTaskField>
+                <WorkTaskField label="بازه بازدید">{kiosk?.periodicVisitDays ? `${num(kiosk.periodicVisitDays)} روز` : undefined}</WorkTaskField>
+                <WorkTaskField label="بازدید قبلی">{date(kiosk?.lastVisitAt)}</WorkTaskField>
+                <WorkTaskField label="بازدید بعدی">{date(kiosk?.nextVisitAt)}</WorkTaskField>
+                <WorkTaskField label="زمان گزارش">{date(task.reportedAt)}</WorkTaskField>
+                <WorkTaskField label="مهلت پاسخ">{date(task.dueAt)}</WorkTaskField>
+                <WorkTaskField label="زمان تغییر وضعیت">{date(task.stateChangedAt)}</WorkTaskField>
+                <WorkTaskField label="زمان انجام کار">{date(task.finishedAt)}</WorkTaskField>
+                <WorkTaskField label="زمان اتمام">{date(task.approvedAt)}</WorkTaskField>
+                <WorkTaskField label="فرم سرویس">{task.serviceFormReceived ? 'دریافت شده' : 'دریافت نشده'}</WorkTaskField>
             </Box>
-
-            <Box>
-                <Typography variant="subtitle2" fontWeight={700}>توضیحات</Typography>
-                <Divider sx={{ mb: 1 }} />
-                <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>{text(task.description)}</Typography>
-            </Box>
-        </Box>
+        </WorkTaskSection>
     )
 }
 

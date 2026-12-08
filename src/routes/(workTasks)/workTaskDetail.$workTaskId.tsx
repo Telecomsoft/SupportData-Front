@@ -3,13 +3,11 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { Box, Button, Chip, IconButton, Paper, Stack, Tab, Tabs, Typography } from '@mui/material'
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward'
-import EditIcon from '@mui/icons-material/Edit'
 import PersonAddIcon from '@mui/icons-material/PersonAdd'
 import SwapHorizIcon from '@mui/icons-material/SwapHoriz'
 import AssignmentTurnedInIcon from '@mui/icons-material/AssignmentTurnedIn'
 import PaymentsIcon from '@mui/icons-material/Payments'
 import EditCalendarIcon from '@mui/icons-material/EditCalendar'
-import ReceiptLongIcon from '@mui/icons-material/ReceiptLong'
 import BusinessIcon from '@mui/icons-material/Business'
 import AtmIcon from '@mui/icons-material/Atm'
 import EngineeringIcon from '@mui/icons-material/Engineering'
@@ -25,18 +23,17 @@ import WorkTaskCostsTab from '@components/section/workTasks/WorkTaskCostsTab'
 import WorkTaskLogTab from '@components/section/workTasks/WorkTaskLogTab'
 import WorkTaskAttachmentsTab from '@components/section/workTasks/WorkTaskAttachmentsTab'
 import { num } from '@components/section/statements/statementFormat'
-import WorkTaskDetailsDialog from '@components/section/workTasks/WorkTaskDetailsDialog'
+import WorkTaskDetailsForm from '@components/section/workTasks/WorkTaskDetailsForm'
 import {
-    buildAssignForm, buildChangeStateForm, buildCorrectDatesForm, buildPaymentForm, buildReplacePartForm, buildWorkTaskEditForm,
+    buildAssignForm, buildChangeStateForm, buildCorrectDatesForm, buildPaymentForm, buildReplacePartForm,
 } from '@src/data/dialogArrays/workTaskForm'
-import { isTaskClosed, TASK_TRANSITIONS, TASK_TYPES } from '@src/data/type/lookups'
+import { isTaskAssignable, isTaskClosed, TASK_STATE, TASK_TRANSITIONS } from '@src/data/type/lookups'
 import { useWorkTaskLookups } from '@hooks/useWorkTaskLookups'
 import { useGetData } from '@hooks/useGetData'
 import { usePutData } from '@hooks/usePutData'
 import { useUserScope } from '@hooks/useUserScope'
 import { useAccessCheck } from '@utility/accessCheck'
 import { useDevice } from '@hooks/useDevice'
-import { sizeConverter } from '@utility/sizeConverter'
 import { buildPayload } from '@utility/buildPayload'
 
 export const Route = createFileRoute('/(workTasks)/workTaskDetail/$workTaskId')({
@@ -53,7 +50,7 @@ const BOTTOM_NAV_HEIGHT = 60
 const BOTTOM_NAV_GAP = 16
 
 type Dialog =
-    | { kind: 'edit' | 'details' | 'assign' | 'dates' | 'payment' | 'form' | 'part' }
+    | { kind: 'assign' | 'dates' | 'payment' | 'form' | 'part' }
     | { kind: 'state'; transition: (typeof TASK_TRANSITIONS)[number] }
     | null
 
@@ -72,7 +69,7 @@ function WorkTaskDetail({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
     const taskQuery = useGetData<any>(`api/WorkTask/GetWorkTask/${id}`, 'worktask-detail', { ids: [String(id)] })
     const t = taskQuery.data?.value
 
-    const [tab, setTab] = useState<'info' | 'costs' | 'files' | 'log'>('info')
+    const [tab, setTab] = useState<'info' | 'files' | 'log'>('info')
     const [dialog, setDialog] = useState<Dialog>(null)
     const [refreshKey, setRefreshKey] = useState(0)
 
@@ -83,7 +80,6 @@ function WorkTaskDetail({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
     const myParts = useGetData<any[]>(`api/PartTransfer/MyParts?technicianID=${partTechID}`, 'wt-replace-my-parts', { ids: [String(partTechID)], enabled: partsOpen && !!partTechID })
     const confirmForm = usePutData<any, any>(`api/WorkTask/ConfirmServiceForm/${id}`, 'wt-confirm-form')
 
-    const editForm = buildWorkTaskEditForm({ isMobile })
     const afterAction = () => { taskQuery.refetch(); setRefreshKey((k) => k + 1) }
 
     if (taskQuery.isLoading || lookups.isLoading) {
@@ -107,17 +103,17 @@ function WorkTaskDetail({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
     const closed = isTaskClosed(t.state)
     const staff = !isCustomer && !locked
     const canEdit = staff && canPerform(202) && (!closed || canPerform(207))
-    const canAssign = staff && canPerform(203) && !closed
+    const canAssign = staff && canPerform(203) && isTaskAssignable(t.state)
     const transitions = staff && hasWrite
         ? TASK_TRANSITIONS.filter((x) => x.from === t.state && (x.permission === 0 || canPerform(x.permission)))
         : []
     const canCorrectDates = staff && canPerform(210)
     const canConfirmForm = staff && canPerform(208) && !t.serviceFormReceived
-    const canPay = staff && hasWrite && t.state !== 3
-    const canReplacePart = staff && hasWrite && !!t.kioskID && (!closed || canPerform(207))
+    const canPay = staff && hasWrite && t.state !== TASK_STATE.DRAFT
+    const canReplacePart = staff && hasWrite && !!t.kioskID && t.state !== TASK_STATE.DRAFT && (!closed || canPerform(207))
 
-    const contractorName = lookups.options.contractorID.find((c) => c.id === t.contractorID)?.name
-    const workItemNames = (t.workItemIDs ?? []).map((wid: number) => lookups.options.workItemIDs.find((o) => o.id === wid)?.name ?? `کار #${wid}`) as string[]
+    const nextStates = transitions.filter(tr => tr.to !== TASK_STATE.ASSIGNED || canAssign || t.assignedToID).map(tr => tr.to)
+    const section = { canEdit, onSaved: afterAction, snackbarOpen }
     const close = () => setDialog(null)
     const pick = (k: 'dates' | 'payment' | 'form' | 'part') => {
         if (k === 'part' && !partTechID) return snackbarOpen('اول دستورکار را به یک تکنسین ارجاع بده؛ قطعه از موجودی او نصب می‌شود', SNACKBAR_SEVERITIES.ERROR)
@@ -300,12 +296,11 @@ function WorkTaskDetail({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
                             '& .MuiButton-startIcon svg': { fontSize: iconFs },
                         }}
                     >
-                        {transitions.map((tr) => (
+                        {transitions.filter(tr => tr.to !== TASK_STATE.ASSIGNED || (t.state === TASK_STATE.DONE && t.assignedToID)).map((tr) => (
                             <Button
                                 key={`${tr.from}-${tr.to}`}
                                 size="small"
-                                variant={tr.to === 3 ? 'cancel' : 'main'}
-                                color={tr.to === 3 ? 'error' : 'primary'}
+                                variant={tr.to === TASK_STATE.DRAFT ? 'cancel' : 'main'}
                                 onClick={() => setDialog({ kind: 'state', transition: tr })}
                             >
                                 {tr.label}
@@ -316,9 +311,6 @@ function WorkTaskDetail({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
                                 {t.assignedToID ? 'ارجاع مجدد' : 'ارجاع'}
                             </Button>
                         )}
-                        {canReplacePart && (
-                            <Button size="small" startIcon={<SwapHorizIcon />} variant="cancel" onClick={() => pick('part')}>تعویض قطعه</Button>
-                        )}
                         {canConfirmForm && (
                             <Button size="small" startIcon={<AssignmentTurnedInIcon />} variant="cancel" onClick={() => pick('form')}>تایید دریافت فرم سرویس</Button>
                         )}
@@ -327,12 +319,6 @@ function WorkTaskDetail({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
                         )}
                         {canCorrectDates && (
                             <Button size="small" startIcon={<EditCalendarIcon />} variant="cancel" onClick={() => pick('dates')}>تصحیح تاریخ‌ها</Button>
-                        )}
-                        {canEdit && (
-                            <Button size="small" startIcon={<ReceiptLongIcon />} variant="cancel" onClick={() => setDialog({ kind: 'details' })}>تشخیص و هزینه‌ها</Button>
-                        )}
-                        {canEdit && (
-                            <Button size="small" startIcon={<EditIcon />} variant="cancel" onClick={() => setDialog({ kind: 'edit' })}>ویرایش</Button>
                         )}
                     </Stack>
                 </Stack>
@@ -385,7 +371,6 @@ function WorkTaskDetail({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
                     }}
                 >
                     <Tab value="info" label="مشخصات کلی" />
-                    {!isCustomer && <Tab value="costs" label="هزینه‌ها و پرداخت" />}
                     <Tab value="files" label={`پیوست‌ها${(t.attachments ?? []).length > 0 ? ` (${num((t.attachments ?? []).length)})` : ''}`} />
                     <Tab value="log" label="تاریخچه" />
                 </Tabs>
@@ -430,8 +415,17 @@ function WorkTaskDetail({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
                     '&::-webkit-scrollbar-thumb': { backgroundColor: 'rgba(0,0,0,0.15)', borderRadius: '4px' },
                 }}
             >
-                {tab === 'info' && <WorkTaskInfoTab task={t} contractorName={contractorName} workItemNames={workItemNames} isCustomer={isCustomer} />}
-                {tab === 'costs' && !isCustomer && <WorkTaskCostsTab task={t} />}
+                {tab === 'info' && (
+                    <Stack gap={1.5} key={t.id}>
+                        <WorkTaskInfoTab task={t} />
+                        <WorkTaskDetailsForm {...section} task={t} isCustomer={isCustomer} canAssign={canAssign}
+                            canChangeKiosk={!t.hasPartActivity && (!t.kioskID || (!closed && t.state !== TASK_STATE.DONE))} nextStates={nextStates} people={lookups.options}
+                            replaceAction={canReplacePart && (
+                                <Button size="small" startIcon={<SwapHorizIcon />} onClick={() => pick('part')}>تعویض قطعه</Button>
+                            )} />
+                        {!isCustomer && <WorkTaskCostsTab {...section} task={t} />}
+                    </Stack>
+                )}
                 {tab === 'files' && (
                     <WorkTaskAttachmentsTab
                         task={t}
@@ -447,38 +441,6 @@ function WorkTaskDetail({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
             </Paper>
 
             {/* ---------------- dialogs ---------------- */}
-            {dialog?.kind === 'edit' && (
-                <GeneralDialog
-                    open="edit"
-                    title={`ویرایش دستورکار #${t.id}`}
-                    width={sizeConverter(680, 'width')}
-                    close={close}
-                    array={editForm}
-                    editEndpoint="api/WorkTask/UpdateWorkTask"
-                    autoCompleteOption={{
-                        workTaskType: TASK_TYPES,
-                        customerID: lookups.options.customerID,
-                        assignedToID: lookups.options.assignedToID,
-                    }}
-                    defaultValue={{ ...t }}
-                    sendFinalData
-                    apiValueGetter={((data: any) => {
-                        // the whole current row is the base, so fields that are not in the dialog keep their value.
-                        // `errors` is only for display (the server fills it on GET), never sent back.
-                        // Locked items (kiosk, customer, report time, assignee) are not sent: the server ignores them here.
-                        const { errors: _errors, ...base } = t
-                        void _errors
-                        return buildPayload(editForm.filter((i) => !i.editDisabled), data, base)
-                    }) as any}
-                    wrapperFunc={afterAction}
-                    snackbarOpen={snackbarOpen}
-                />
-            )}
-
-            {dialog?.kind === 'details' && (
-                <WorkTaskDetailsDialog taskID={t.id} close={close} onSaved={afterAction} snackbarOpen={snackbarOpen} />
-            )}
-
             {dialog?.kind === 'assign' && (() => {
                 const form = buildAssignForm()
                 return (
@@ -503,7 +465,7 @@ function WorkTaskDetail({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
 
             {dialog?.kind === 'state' && (() => {
                 const tr = dialog.transition
-                const form = buildChangeStateForm(tr.confirm + (tr.to === 7 && t.workMode === 1 ? ' (چون کار از راه دور بوده، تایید نهایی هم خودکار ثبت می‌شود.)' : ''))
+                const form = buildChangeStateForm(tr.confirm, tr.to === TASK_STATE.DRAFT)
                 return (
                     <GeneralDialog
                         open="add"

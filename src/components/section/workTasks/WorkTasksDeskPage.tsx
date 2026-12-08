@@ -11,6 +11,7 @@ import WarningAmberRoundedIcon from '@mui/icons-material/WarningAmberRounded'
 import ArrowBackIosNewRoundedIcon from '@mui/icons-material/ArrowBackIosNewRounded'
 import HelpdeskDrafts, { type BankDraft } from '@components/section/workTasks/HelpdeskDrafts'
 import { DRAFT_TEXT } from '@src/data/type/helpdeskDraft'
+import { useWorkTaskCatalog } from '@components/section/workTasks/WorkTaskDetailsForm'
 import WorkTaskBulkBar from '@components/section/workTasks/WorkTaskBulkBar'
 import WorkTaskDeskRow, { type WorkTaskDeskTask } from '@components/section/workTasks/WorkTaskDeskRow'
 import { BranchKiosksContext } from '@components/section/workTasks/KioskSearchField'
@@ -22,7 +23,7 @@ import { useDevice } from '@hooks/useDevice'
 import { useAccessCheck } from '@utility/accessCheck'
 import { useUserScope } from '@hooks/useUserScope'
 import { buildWorkTaskCreateForm } from '@src/data/dialogArrays/workTaskForm'
-import { isTaskClosed, TASK_STATES, TASK_TYPES } from '@src/data/type/lookups'
+import { TASK_STATE, TASK_TYPES } from '@src/data/type/lookups'
 import {
     WORK_TASK_DESK_TEXT as text,
     type WorkTaskDeskLane as Lane,
@@ -35,8 +36,8 @@ import type { snackbarOpenType } from '@type/snackbarOpen'
 
 const PAGE_SIZE = 12
 const REFRESH_INTERVAL = 60_000
-const OPEN_STATES = TASK_STATES.map((state) => state.id).filter((state) => !isTaskClosed(state))
-const ACTION_STATES = [...OPEN_STATES, 7]
+const OPEN_STATES = [TASK_STATE.DRAFT, TASK_STATE.NEW, TASK_STATE.ASSIGNED]
+const ACTION_STATES = [...OPEN_STATES, TASK_STATE.DONE]
 const LIVE = { refetchInterval: REFRESH_INTERVAL }
 
 const CARD_GRID = 'repeat(auto-fill, minmax(275px, 1fr))'
@@ -162,6 +163,7 @@ export default function WorkTasksDeskPage({
     const [draftVersion, setDraftVersion] = useState(0)
     const [draft, setDraft] = useState<BankDraft | null>(null)
     const [adding, setAdding] = useState(false)
+    const catalog = useWorkTaskCatalog(adding)
     const bulkBarRef = useRef<HTMLDivElement>(null)
 
     const updateSearch = useCallback((patch: Partial<WorkTaskDeskSearch>, replace = true) => {
@@ -173,15 +175,15 @@ export default function WorkTasksDeskPage({
     const overdueCount = usePostQuery<WorkTaskPage>(
         'api/WorkTask/ListWorkTasks', 'desk-overdue-count', { ...queueBody(OPEN_STATES), overdueOnly: true }, LIVE,
     )
-    const unassignedCount = usePostQuery<WorkTaskPage>('api/WorkTask/ListWorkTasks', 'desk-unassigned-count', queueBody([1]), LIVE)
-    const approvalCount = usePostQuery<WorkTaskPage>('api/WorkTask/ListWorkTasks', 'desk-approval-count', queueBody([7]), LIVE)
+    const unassignedCount = usePostQuery<WorkTaskPage>('api/WorkTask/ListWorkTasks', 'desk-unassigned-count', queueBody([TASK_STATE.NEW]), LIVE)
+    const approvalCount = usePostQuery<WorkTaskPage>('api/WorkTask/ListWorkTasks', 'desk-approval-count', queueBody([TASK_STATE.DONE]), LIVE)
 
     const body = useMemo<WorkTaskFilterBody>(() => {
         const baseStates: Record<Lane, number[]> = {
             all: ACTION_STATES,
             overdue: OPEN_STATES,
-            unassigned: [1],
-            approval: [7],
+            unassigned: [TASK_STATE.NEW],
+            approval: [TASK_STATE.DONE],
         }
         return {
             states: baseStates[search.lane],
@@ -195,7 +197,7 @@ export default function WorkTasksDeskPage({
     const canSeeBankDesk = canPerform(201) && canPerform(111) && !isCustomer && !isContractor
     const canPrint = canPerform(115)
     const createForm = useMemo(
-        () => buildWorkTaskCreateForm({ isMobile, isCustomer: false, canAssign: canPerform(203) }),
+        () => buildWorkTaskCreateForm({ isMobile, isCustomer: false, canAssign: canPerform(203), isBankRequest: true }),
         [isMobile, canPerform],
     )
     const items = useMemo(() => tasks.data?.value?.items ?? [], [tasks.data?.value?.items])
@@ -629,6 +631,7 @@ export default function WorkTasksDeskPage({
                             createEndpoint={`api/WorkTask/AddWorkTask?helpdeskDraftId=${draft.id}`}
                             autoCompleteOption={{
                                 workTaskType: TASK_TYPES,
+                                errorIDs: (catalog.data?.value?.errors ?? []).map(e => ({ id: e.id, name: `${e.code} — ${e.title ?? ''}` })),
                                 customerID: lookups.options.customerID,
                                 assignedToID: lookups.options.assignedToID,
                             }}

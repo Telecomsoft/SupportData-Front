@@ -9,7 +9,7 @@ import ClearIcon from '@mui/icons-material/Clear'
 import PrintIcon from '@mui/icons-material/Print'
 import { SNACKBAR_SEVERITIES } from '@components/hoc/withSnackbar'
 import { snackbarOpenType } from '@type/snackbarOpen'
-import { isTaskClosed, TASK_TRANSITIONS } from '@src/data/type/lookups'
+import { isTaskAssignable, TASK_STATE, TASK_TRANSITIONS } from '@src/data/type/lookups'
 import { useGetAuthorizationConfig } from '@hooks/useGetAuthorizationConfig'
 import { useAccessCheck } from '@utility/accessCheck'
 import getEndpoint from '@utility/getEndPoint'
@@ -57,13 +57,14 @@ const WorkTaskBulkBar = ({ tasks, technicians, contractors, snackbarOpen, onDone
     const open = tasks.filter((t) => !t.isLocked)
 
     // which tasks each action fits
-    const assignable = open.filter((t) => !isTaskClosed(t.state))
+    const assignable = open.filter((t) => isTaskAssignable(t.state))
     const formPending = open.filter((t) => !t.serviceFormReceived)
     const stateTargets = useMemo(() => {
         const targets = new Map<number, { to: number; label: string; confirm: string; tasks: any[] }>()
         TASK_TRANSITIONS.forEach((tr) => {
             if (tr.permission !== 0 && !canPerform(tr.permission)) return
-            const fits = open.filter((t) => t.state === tr.from)
+            if (tr.from === TASK_STATE.NEW && tr.to === TASK_STATE.ASSIGNED) return
+            const fits = open.filter(t => t.state === tr.from && (tr.to !== TASK_STATE.ASSIGNED || t.assignedToID))
             if (fits.length === 0) return
             const key = tr.to
             const prev = targets.get(key)
@@ -105,7 +106,7 @@ const WorkTaskBulkBar = ({ tasks, technicians, contractors, snackbarOpen, onDone
     const doAssign = () =>
         assignee && run('ارجاع', assignable, (id) => post('api/WorkTask/AssignWorkTask', { workTaskID: id, assignedToID: assignee.id, contractorID: contractor?.id ?? null, note: note || null }))
     const doState = (tr: { to: number; label: string; tasks: any[] }) =>
-        run(tr.label, tr.tasks, (id) => post('api/WorkTask/ChangeWorkTaskState', { workTaskID: id, newState: tr.to, note: note || null }))
+        run(tr.label, tr.tasks, (id) => post('api/WorkTask/ChangeWorkTaskState', { workTaskID: id, newState: tr.to, note: tr.to === TASK_STATE.DRAFT ? null : note || null, delayReason: tr.to === TASK_STATE.DRAFT ? note.trim() : null }))
     const doForm = () => run('تایید دریافت فرم سرویس', formPending, (id) => put(`api/WorkTask/ConfirmServiceForm/${id}`))
 
     const failed = result?.outcomes.filter((o) => !o.ok) ?? []
@@ -173,12 +174,13 @@ const WorkTaskBulkBar = ({ tasks, technicians, contractors, snackbarOpen, onDone
                             {tasks.length > (dialog.transition as any).tasks.length && (
                                 <Alert severity="info">{num(tasks.length - (dialog.transition as any).tasks.length)} دستورکار انتخاب‌شده در وضعیتی است که این تغییر را ندارد و رد می‌شود.</Alert>
                             )}
-                            <StyledTextField label="توضیح" value={note} onChange={(e) => setNote(e.target.value)} multiline maxRows={3} />
+                            <StyledTextField label={dialog.transition.to === TASK_STATE.DRAFT ? 'علت تاخیر' : 'توضیح'}
+                                required={dialog.transition.to === TASK_STATE.DRAFT} value={note} onChange={(e) => setNote(e.target.value)} multiline maxRows={3} />
                         </Stack>
                     </DialogContent>
                     <DialogActions sx={{ px: 3, pb: 2 }}>
                         <Button variant="cancel" onClick={close}>انصراف</Button>
-                        <Button variant="main" onClick={() => doState(dialog.transition as any)}>تایید</Button>
+                        <Button variant="main" disabled={dialog.transition.to === TASK_STATE.DRAFT && !note.trim()} onClick={() => doState(dialog.transition as any)}>تایید</Button>
                     </DialogActions>
                 </Dialog>
             )}

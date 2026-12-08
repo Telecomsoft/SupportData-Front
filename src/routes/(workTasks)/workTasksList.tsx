@@ -1,14 +1,13 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { createFileRoute } from '@tanstack/react-router'
 import Grid from '@mui/material/Grid2'
-import { Box, Button, Dialog, DialogContent, Fab, IconButton, Tooltip, Typography } from '@mui/material'
+import { Box, Button, Fab, IconButton, Tooltip, Typography } from '@mui/material'
 import { ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { BranchKiosksContext } from '@components/section/workTasks/KioskSearchField'
 import HelpdeskDrafts, { type BankDraft } from '@components/section/workTasks/HelpdeskDrafts'
 import AddIcon from '@mui/icons-material/Add'
 import EditIcon from '@mui/icons-material/Edit'
 import OpenInNewIcon from '@mui/icons-material/OpenInNew'
-import ReceiptLongIcon from '@mui/icons-material/ReceiptLong'
 import PrintIcon from '@mui/icons-material/Print'
 import { withSnackbar } from '@components/hoc/withSnackbar'
 import { snackbarOpenType } from '@type/snackbarOpen'
@@ -19,12 +18,11 @@ import GeneralDialog from '@components/general/GeneralDialog'
 import CustomCircularProgress from '@components/general/CustomCircularProgress'
 import WorkTaskMobileCard from '@components/section/workTasks/WorkTaskMobileCard'
 import WorkTaskStateChip from '@components/section/workTasks/WorkTaskStateChip'
-import WorkTaskDetailsDialog from '@components/section/workTasks/WorkTaskDetailsDialog'
-import { buildWorkTaskCreateForm, buildWorkTaskEditForm } from '@src/data/dialogArrays/workTaskForm'
-import { CUSTOMER_TASK_TYPES, isTaskClosed, TASK_TYPES } from '@src/data/type/lookups'
+import { useWorkTaskCatalog } from '@components/section/workTasks/WorkTaskDetailsForm'
+import { buildWorkTaskCreateForm } from '@src/data/dialogArrays/workTaskForm'
+import { CUSTOMER_TASK_TYPES, isTaskClosed, TASK_STATE, TASK_STATES, TASK_TYPES } from '@src/data/type/lookups'
 import { useWorkTaskLookups } from '@hooks/useWorkTaskLookups'
 import { usePostQuery } from '@hooks/usePostQuery'
-import { useGetData } from '@hooks/useGetData'
 import { useUserScope } from '@hooks/useUserScope'
 import { useAccessCheck } from '@utility/accessCheck'
 import { useDevice } from '@hooks/useDevice'
@@ -44,42 +42,6 @@ export const Route = createFileRoute('/(workTasks)/workTasksList')({
 })
 
 const PAGE_SIZE = 50
-
-/** The edit dialog of one task (the same items as the add dialog). It loads the task itself, so nothing the list row lacks is lost on save. */
-const EditTaskDialog = ({ taskID, close, onSaved, snackbarOpen, lookups, isMobile }: {
-    taskID: number; close: () => void; onSaved: () => void; snackbarOpen: snackbarOpenType; lookups: ReturnType<typeof useWorkTaskLookups>; isMobile: boolean
-}) => {
-    const taskQuery = useGetData<any>(`api/WorkTask/GetWorkTask/${taskID}`, 'worktask-detail', { ids: [String(taskID)] })
-    const t = taskQuery.data?.value
-    const form = useMemo(() => buildWorkTaskEditForm({ isMobile }), [isMobile])
-
-    // always edit the freshest copy: wait for the (re)fetch before the form opens
-    if (!t || taskQuery.isFetching) {
-        return <Dialog open onClose={close}><DialogContent sx={{ p: 4 }}><CustomCircularProgress thickness={2} size={50} /></DialogContent></Dialog>
-    }
-    return (
-        <GeneralDialog
-            open="edit"
-            title={`ویرایش دستورکار #${t.id}`}
-            width={sizeConverter(680, 'width')}
-            close={close}
-            array={form}
-            editEndpoint="api/WorkTask/UpdateWorkTask"
-            autoCompleteOption={{ workTaskType: TASK_TYPES, customerID: lookups.options.customerID, assignedToID: lookups.options.assignedToID }}
-            defaultValue={{ ...t }}
-            sendFinalData
-            apiValueGetter={((data: any) => {
-                // the whole current row is the base, so fields that are not in the dialog keep their value.
-                // `errors` is only for display (the server fills it on GET); locked items are not sent (the server ignores them here)
-                const { errors: _errors, ...base } = t
-                void _errors
-                return buildPayload(form.filter((i) => !i.editDisabled), data, base)
-            }) as any}
-            wrapperFunc={onSaved}
-            snackbarOpen={snackbarOpen}
-        />
-    )
-}
 
 function WorkTasksList({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
     const { isMobile } = useDevice()
@@ -101,8 +63,7 @@ function WorkTasksList({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
     const [showDrafts, setShowDrafts] = useState(false)
     const [draftVersion, setDraftVersion] = useState(0)
     const [adding, setAdding] = useState(false)
-    const [editingID, setEditingID] = useState<number | null>(null)   // the task whose edit dialog is open
-    const [costsTaskID, setCostsTaskID] = useState<number | null>(null)   // the task whose diagnosis / costs dialog is open
+    const catalog = useWorkTaskCatalog(adding && !isCustomer)
     const [mobileItems, setMobileItems] = useState<any[]>([])
     const [mobileSearch, setMobileSearch] = useState('')
 
@@ -165,7 +126,7 @@ function WorkTasksList({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
     const canEditSelected = !isCustomer && canEditTask && !!selectedRow && !selectedRow.isLocked && (!isTaskClosed(selectedRow.state) || canEditClosed)
 
     const taskTypeOptions = isCustomer ? CUSTOMER_TASK_TYPES : TASK_TYPES
-    const createForm = buildWorkTaskCreateForm({ isMobile, isCustomer, canAssign: canPerform(203) })
+    const createForm = buildWorkTaskCreateForm({ isMobile, isCustomer, canAssign: canPerform(203), isBankRequest: !!draft })
     // two lines in one cell: the main value and a small second one
     const two = (top: ReactNode, bottom?: ReactNode, ltr = false) => (
         <Box sx={{ lineHeight: 1.25, py: 0.25, minWidth: 0 }}>
@@ -225,18 +186,12 @@ function WorkTasksList({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
         {
             field: 'actions', headerName: 'عملیات', width: sizeConverter(isCustomer ? 80 : 230, 'width'), sortLock: true,
             renderCell: (p: { row: Record<string, any> }) => {
-                const canCosts = !isCustomer && canEditTask && !p.row.isLocked && (!isTaskClosed(p.row.state) || canEditClosed)
                 return (
                     <Grid container alignItems="center" justifyContent="center" wrap="nowrap" gap={0.25}>
                         {!isCustomer && <WorkTaskStepButton task={p.row} snackbarOpen={snackbarOpen} onDone={() => list.refetch()} />}
                         <Tooltip title="مشاهده">
                             <IconButton size="small" color="primary" onClick={(e) => { e.stopPropagation(); open(p.row.id) }}><OpenInNewIcon fontSize="small" /></IconButton>
                         </Tooltip>
-                        {canCosts && (
-                            <Tooltip title="تشخیص و هزینه‌ها">
-                                <IconButton size="small" color="primary" onClick={(e) => { e.stopPropagation(); setCostsTaskID(p.row.id) }}><ReceiptLongIcon fontSize="small" /></IconButton>
-                            </Tooltip>
-                        )}
                         {canPrint && (
                             <Tooltip title="چاپ فرم">
                                 <span>
@@ -300,7 +255,7 @@ function WorkTasksList({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
                         doubleClickFunc={() => selectedID && open(selectedID)}
                         CustomToolBar={() => (
                             <Grid container size={'auto'} spacing={sizeConverter(4, 'spaceX')}>
-                                {!isCustomer && canEditTask && <DataGridIconProvider toolTipText={'ویرایش'} Icon={EditIcon} disable={!canEditSelected} clickFunc={() => selectedID && setEditingID(selectedID)} />}
+                                {!isCustomer && canEditTask && <DataGridIconProvider toolTipText={'ویرایش'} Icon={EditIcon} disable={!canEditSelected} clickFunc={() => selectedID && open(selectedID)} />}
                                 {canCreate && <DataGridIconProvider toolTipText={'ثبت دستورکار'} Icon={AddIcon} disable={false} clickFunc={() => setAdding(true)} />}
                             </Grid>
                         )}
@@ -314,14 +269,6 @@ function WorkTasksList({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
                 </Box>
             )}
 
-            {editingID !== null && (
-                <EditTaskDialog taskID={editingID} close={() => setEditingID(null)} onSaved={() => list.refetch()} snackbarOpen={snackbarOpen} lookups={lookups} isMobile={isMobile} />
-            )}
-
-            {costsTaskID !== null && (
-                <WorkTaskDetailsDialog taskID={costsTaskID} close={() => setCostsTaskID(null)} onSaved={() => list.refetch()} snackbarOpen={snackbarOpen} />
-            )}
-
             {adding && (<BranchKiosksContext.Provider value={draft?.kiosks}>
                 <GeneralDialog
                     open="add"
@@ -332,10 +279,12 @@ function WorkTasksList({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
                     createEndpoint={draft ? `api/WorkTask/AddWorkTask?helpdeskDraftId=${draft.id}` : "api/WorkTask/AddWorkTask"}
                     autoCompleteOption={{
                         workTaskType: taskTypeOptions,
+                        state: TASK_STATES.filter(o => o.id === TASK_STATE.DRAFT || o.id === TASK_STATE.NEW),
+                        errorIDs: (catalog.data?.value?.errors ?? []).map(e => ({ id: e.id, name: `${e.code} — ${e.title ?? ''}` })),
                         customerID: lookups.options.customerID,
                         assignedToID: lookups.options.assignedToID,
                     }}
-                    addDefaultValue={{ ...(draft ? { kiosk: draft.kiosks?.length === 1 ? draft.kiosks[0] : null, reportedIssue: draft.reportedIssue, description: draft.description, reportedAt: draft.reportedAt } : {}), workTaskType: taskTypeOptions.find((o) => o.id === 1002) }}
+                    addDefaultValue={{ ...(draft ? { kiosk: draft.kiosks?.length === 1 ? draft.kiosks[0] : null, reportedIssue: draft.reportedIssue, description: draft.description, reportedAt: draft.reportedAt } : {}), workTaskType: taskTypeOptions.find((o) => o.id === 1002), state: TASK_STATES.find(o => o.id === TASK_STATE.NEW) }}
                     sendFinalData
                     apiValueGetter={((data: any) => {
                         const payload: Record<string, unknown> = buildPayload(createForm, data, {})

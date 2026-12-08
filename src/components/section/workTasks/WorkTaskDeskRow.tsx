@@ -4,12 +4,9 @@ import {
 } from '@mui/material'
 import AssignmentIndOutlinedIcon from '@mui/icons-material/AssignmentIndOutlined'
 import AssignmentOutlinedIcon from '@mui/icons-material/AssignmentOutlined'
-import AutorenewOutlinedIcon from '@mui/icons-material/AutorenewOutlined'
-import BlockOutlinedIcon from '@mui/icons-material/BlockOutlined'
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline'
 import EngineeringOutlinedIcon from '@mui/icons-material/EngineeringOutlined'
 import FiberNewOutlinedIcon from '@mui/icons-material/FiberNewOutlined'
-import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined'
 import OpenInNewIcon from '@mui/icons-material/OpenInNew'
 import PrintOutlinedIcon from '@mui/icons-material/PrintOutlined'
 import ScheduleOutlinedIcon from '@mui/icons-material/ScheduleOutlined'
@@ -18,7 +15,7 @@ import WarningAmberRoundedIcon from '@mui/icons-material/WarningAmberRounded'
 import WorkTaskStepButton from '@components/section/workTasks/WorkTaskStepButton'
 import { num } from '@components/section/statements/statementFormat'
 import { dateFn } from '@utility/dateConverter'
-import { TASK_STATE_COLOR } from '@src/data/type/lookups'
+import { isTaskAssignable, TASK_STATE, TASK_STATE_COLOR } from '@src/data/type/lookups'
 import { WORK_TASK_DESK_TEXT as text } from '@src/data/type/workTaskDesk'
 import type { snackbarOpenType } from '@type/snackbarOpen'
 
@@ -31,6 +28,7 @@ export type WorkTaskDeskTask = {
     customerName?: string
     branchName?: string
     reportedIssue?: string
+    assignedToID?: number
     assignedToName?: string
     contractorName?: string
     reportedAt?: string
@@ -91,13 +89,10 @@ const typeTone = (name?: string): 'error' | 'info' | 'secondary' | 'default' => 
 const StateIcon = ({ state }: { state: number }) => {
     const sx = { fontSize: `${ICON}px !important` }
     switch (state) {
-        case 1: return <FiberNewOutlinedIcon sx={sx} />
-        case 2: return <AssignmentIndOutlinedIcon sx={sx} />
-        case 3: return <BlockOutlinedIcon sx={sx} />
-        case 4: return <AutorenewOutlinedIcon sx={sx} />
-        case 5: return <Inventory2OutlinedIcon sx={sx} />
-        case 7: return <TaskAltOutlinedIcon sx={sx} />
-        case 8: return <CheckCircleOutlineIcon sx={sx} />
+        case TASK_STATE.NEW: return <FiberNewOutlinedIcon sx={sx} />
+        case TASK_STATE.ASSIGNED: return <AssignmentIndOutlinedIcon sx={sx} />
+        case TASK_STATE.DONE: return <TaskAltOutlinedIcon sx={sx} />
+        case TASK_STATE.FINISHED: return <CheckCircleOutlineIcon sx={sx} />
         default: return <AssignmentOutlinedIcon sx={sx} />
     }
 }
@@ -110,7 +105,8 @@ const WorkTaskDeskRow = memo(({
     const assignee = cleanLabel(task.assignedToName)
     const contractor = cleanLabel(task.contractorName)
     const locationParts = [cleanLabel(task.branchName), cleanLabel(task.customerName)].filter(Boolean)
-    const deadline = deadlineInfo(task.dueAt, task.isOverdue)
+    const active = isTaskAssignable(task.state)
+    const deadline = active ? deadlineInfo(task.dueAt, task.isOverdue) : null
     const overdue = Boolean(task.isOverdue || deadline?.overdue)
     const chipColor = TASK_STATE_COLOR[task.state] ?? 'default'
     const rowLabel = text.taskLabel(num(task.id), task.stateName ?? '', cleanLabel(task.kioskSerial))
@@ -268,14 +264,14 @@ const WorkTaskDeskRow = memo(({
                 ) : (
                     <>
                         <Typography noWrap sx={{ fontSize: 10.5, color: 'warning.main', fontWeight: 700 }}>{text.noAssignee}</Typography>
-                        <Button
+                        {isTaskAssignable(task.state) && <Button
                             size="small"
                             color="warning"
                             onClick={(event) => { stop(event); onAssign(task.id) }}
                             sx={{ minWidth: 0, px: 0.6, py: 0, fontSize: 10.5, fontWeight: 800, borderRadius: 99, lineHeight: 1.3 }}
                         >
                             {text.assign}
-                        </Button>
+                        </Button>}
                     </>
                 )}
                 {task.reportedAt && (

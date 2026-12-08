@@ -8,27 +8,25 @@ import CloseIcon from '@mui/icons-material/Close'
 import TaskAltIcon from '@mui/icons-material/TaskAlt'
 import { SNACKBAR_SEVERITIES } from '@components/hoc/withSnackbar'
 import { snackbarOpenType } from '@type/snackbarOpen'
-import { TASK_TRANSITIONS } from '@src/data/type/lookups'
+import { TASK_STATE, TASK_TRANSITIONS } from '@src/data/type/lookups'
 import { useGetAuthorizationConfig } from '@hooks/useGetAuthorizationConfig'
 import { useAccessCheck } from '@utility/accessCheck'
 import { useDevice } from '@hooks/useDevice'
 import getEndpoint from '@utility/getEndPoint'
 import StyledTextField from '@components/general/input/StyledTextField'
 
-/** The one step a task usually takes next, by its state. Other moves (cancel, wait for parts, send back) stay on the task page. */
 const NEXT_STEP: Record<number, { to: number; color: 'primary' | 'success' }> = {
-    2: { to: 4, color: 'primary' },     // assigned      -> start work
-    4: { to: 7, color: 'primary' },     // in progress   -> finish
-    5: { to: 4, color: 'primary' },     // waiting parts -> continue work
-    7: { to: 8, color: 'success' },     // finished      -> final approval
+    [TASK_STATE.DRAFT]: { to: TASK_STATE.NEW, color: 'primary' },
+    [TASK_STATE.ASSIGNED]: { to: TASK_STATE.DONE, color: 'primary' },
+    [TASK_STATE.DONE]: { to: TASK_STATE.FINISHED, color: 'success' },
 }
 
 /** The transition this user may take next on a task row (or undefined). The server checks the same rules again. */
 export const useNextStep = () => {
-    const { canPerform } = useAccessCheck()
+    const { canPerform, accessCheck } = useAccessCheck()
     return (task: any) => {
         const next = NEXT_STEP[task?.state]
-        if (!next || task.isLocked) return undefined
+        if (!next || task.isLocked || !accessCheck({ accessInfoId: 111, KindAccessInfo: 'writeAccess' })) return undefined
         const tr = TASK_TRANSITIONS.find((x) => x.from === task.state && x.to === next.to)
         if (!tr || (tr.permission !== 0 && !canPerform(tr.permission))) return undefined
         return { ...tr, color: next.color }
@@ -38,7 +36,7 @@ export const useNextStep = () => {
 type Props = { task: any; snackbarOpen: snackbarOpenType; onDone: () => void; variant?: 'outlined' | 'contained' }
 
 /**
- * The next-step button of a list row ("تایید نهایی" for a finished task, "شروع کار" for an assigned one...).
+ * The next-step button of a list row.
  * A click asks for confirmation (with an optional note), then calls the same endpoint as the task page.
  * On mobile the confirmation is a bottom sheet (handle, icon + title + close, content, pill buttons).
  */

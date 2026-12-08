@@ -3,7 +3,7 @@ import { Box, Chip, Table, TableBody, TableCell, TableHead, TableRow, Tooltip, T
 import { useGetData } from '@hooks/useGetData'
 import CustomCircularProgress from '@components/general/CustomCircularProgress'
 import { dateFn } from '@utility/dateConverter'
-import { nameOf, TASK_LOG_KINDS, TASK_STATES } from '@src/data/type/lookups'
+import { nameOf, TASK_LOG_KINDS, TASK_HISTORY_STATES } from '@src/data/type/lookups'
 
 /**
  * The history of a task: every state change, reassignment, date correction and edit of a closed task.
@@ -16,7 +16,7 @@ const WorkTaskLogTab = ({ taskID, refreshKey }: { taskID: number; refreshKey: nu
     if (logs.isLoading) return <CustomCircularProgress thickness={2} size={40} />
 
     const change = (l: any) => {
-        if (l.kind === 1) return `${nameOf(TASK_STATES, l.oldState) || '-'}  ←  ${nameOf(TASK_STATES, l.newState)}`
+        if (l.kind === 1) return `${nameOf(TASK_HISTORY_STATES, l.oldState) || '-'}  ←  ${nameOf(TASK_HISTORY_STATES, l.newState)}`
         // an attachment: the stored path is long and meaningless, show added / removed and the file's short name
         if (l.kind === 5) return `${l.newValue ? 'افزوده شد' : 'حذف شد'}: ${String(l.newValue ?? l.oldValue ?? '').split('/').pop()}`
         return `${l.oldValue ?? '-'}  ←  ${l.newValue ?? '-'}`
