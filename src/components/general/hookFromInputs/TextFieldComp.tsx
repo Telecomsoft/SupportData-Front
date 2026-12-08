@@ -16,8 +16,8 @@ import {
     MouseEventHandler,
     ReactNode,
     Ref,
+    useId,
 } from 'react'
-import { sizeConverter } from '@utility/sizeConverter.ts'
 
 export type TextFieldCompProps = {
     onKeyDown?: KeyboardEventHandler<HTMLDivElement>
@@ -39,15 +39,28 @@ export type TextFieldCompProps = {
     InputProps?: TextFieldProps['InputProps']
     error?: boolean
     disableArrows?: boolean
-    InputLabelProps?: TextFieldProps['InputLabelProps']
     helperText?: ReactNode
     placeholder?: string
     sx?: CSSProperties
     validators?: RegisterOptions
     size?: GridSize
     label?: string
+    secondLabel?: ReactNode
     dir?: string
+    id?: string
 } & formTypes
+
+// چند ref را همزمان ست می‌کند (ref مربوط به register + inputRef بیرونی)
+const mergeRefs =
+    (...refs: any[]) =>
+    (node: any) => {
+        refs.forEach((r) => {
+            if (!r) return
+            if (typeof r === 'function') r(node)
+            else r.current = node
+        })
+    }
+
 const TextFieldComp = ({
     onKeyDown,
     textFieldSx,
@@ -68,7 +81,6 @@ const TextFieldComp = ({
     InputProps,
     error,
     disableArrows,
-    InputLabelProps,
     helperText,
     placeholder,
     sx = {},
@@ -76,10 +88,16 @@ const TextFieldComp = ({
     register,
     ltr,
     label,
+    secondLabel,
     validators,
-    dir = 'rtl'
+    dir = 'rtl',
+    id: idProp,
 }: TextFieldCompProps) => {
-    const isValueFilled = value && value !== ''
+    const autoId = useId()
+    const id = idProp ?? autoId
+
+    // value در این پروژه «نام فیلد» در react-hook-form است
+    const registered = value && register ? register(value, { ...validators }) : null
 
     return (
         <Grid
@@ -94,47 +112,47 @@ const TextFieldComp = ({
             }}
         >
             <StyledTextField
+                id={id}
                 dir={dir}
+                label={label}
+                secondLabel={secondLabel}
+                required={!!validators?.required}
+                fullWidth
                 onWheel={(event: any) => {
                     event.preventDefault()
                 }}
-                {...(onKeyDown && { onKeyDown: onKeyDown })}
+                {...(onKeyDown && { onKeyDown })}
                 {...(textFieldSx && { sx: { ...textFieldSx } })}
-                {...(value && register && register(value, { ...validators }))}
-                {...(onClick && { onClick: onClick })}
-                {...(onChange && { onChange: onChange })}
-                {...(label && {
-                    label: validators?.required ? (
-                        <span>
-                            {label} <span style={{ color: 'red', marginLeft: sizeConverter(20, 'spaceX') }}>*</span>
-                        </span>
-                    ) : (
-                        label
-                    ),
-                })}
-                {...(onBlur && { onBlur: onBlur })}
-                {...(onFocus && { onFocus: onFocus })}
-                {...(autoFocus && { autoFocus: autoFocus })}
+                {...(onClick && { onClick })}
+                {...(onFocus && { onFocus })}
+                {...(autoFocus && { autoFocus })}
                 defaultValue={defaultValue}
-                {...(inputRef && { inputRef: inputRef })}
-                {...(onInput && { onInput: onInput })}
-                {...(type && { type: type })}
-                {...(rows && { rows: rows })}
-                {...(disabled && { disabled: disabled })}
-                {...(multiline && { multiline: multiline })}
-                {...(maxRows && { maxRows: maxRows })}
-                {...(InputProps && {
-                    InputProps: InputProps,
-                })}
-                {...(error && { error: error })}
-                {...(disableArrows && { disableArrows: disableArrows })}
-                InputLabelProps={{
-                    shrink: isValueFilled || undefined,
-                    ...InputLabelProps,
-                }}
-                {...(helperText && { helperText: helperText })}
+                {...(onInput && { onInput })}
+                {...(type && { type })}
+                {...(rows && { rows })}
+                {...(disabled && { disabled })}
+                {...(multiline && { multiline })}
+                {...(maxRows && { maxRows })}
+                {...(InputProps && { InputProps })}
+                {...(error && { error })}
+                {...(disableArrows && { disableArrows })}
+                {...(helperText && { helperText })}
                 placeholder={placeholder}
-                {...(type === 'float' && { type: 'number', inputProps: { step: 'any', inputMode: 'numeric', pattern: '[0-9]*' } })}
+                // اتصال register به خود input (نه div بیرونی) + صدا زدن onChange/onBlur سفارشی
+                {...(registered && { name: registered.name })}
+                inputRef={mergeRefs(registered?.ref, inputRef)}
+                onChange={(e: any) => {
+                    registered?.onChange(e)
+                    onChange?.(e)
+                }}
+                onBlur={(e: any) => {
+                    registered?.onBlur(e)
+                    onBlur?.(e)
+                }}
+                {...(type === 'float' && {
+                    type: 'number',
+                    inputProps: { step: 'any', inputMode: 'numeric', pattern: '[0-9]*' },
+                })}
                 {...(type === 'natural' && {
                     type: 'number',
                     inputProps: {

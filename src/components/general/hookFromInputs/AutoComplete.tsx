@@ -36,7 +36,6 @@ const AutoCompleteComp = ({
     placeholder,
     disabled,
 }: AutoCompleteCompProps) => {
-
     const [isSelectAll, setIsSelectAll] = useState<boolean>(false)
     const [searchResult, setSearchResult] = useState([])
 
@@ -140,88 +139,72 @@ const AutoCompleteComp = ({
         return selectedOptions?.map((option) => option?.name).join(', ')
     }
 
-    const isValueFilled = value && value !== ''
-
     return (
         <Grid container size={size} sx={sx && sx}>
             <Controller
                 name={value}
                 control={control}
-                // defaultValue={config.isMultiple ? [] : null}
                 rules={validators}
                 render={({ field: { onChange, value: controllerValue }, fieldState: { error } }) => {
-                    return <StyledAutoComplete
-                        disabled={disabled}
-                         autocompleteType={autocompleteType}
-                        options={autocompleteType === 'freeSolo' ? [] : config.options}
-                        {...(!!config.isMultiple && { multiple: config?.isMultiple })}
-                        {...(!!config.isFreeSolo && { freeSolo: config?.isFreeSolo })}
-                        {...(!!config.getOptionLabel && autocompleteType !== 'freeSolo' && {
-                            getOptionLabel: (option: AutoCompleteOption) => config?.getOptionLabel?.(option),
-                        })}
-                        {...(!!config?.isOptionEqualToValue && autocompleteType !== 'freeSolo' && {
-                            isOptionEqualToValue: (opt, val) => config?.isOptionEqualToValue?.(opt, val),
-                        })}
-
-                        value={controllerValue ?? (config.isMultiple ? [] : null)}
-
-                        // در قسمت onChange:
-                        onChange={(event, newValue) => {
-                            if (autocompleteType === 'freeSolo') {
-                                // در حالت multiple + freeSolo، مقدار newValue همیشه یک آرایه است.
-                                const cleanValues = (newValue || [])?.map((v: any) =>
-                                    typeof v === 'string' ? v : v?.name ?? v?.inputValue ?? String(v)
-                                )
-                                onChange(cleanValues)
-                                return
-                            }
-
-                            if (config?.handleOnChange === 'restrictSingle') {
-                                handleRestrictSingleChange(event, newValue as AutoCompleteOption, onChange)
-                            } else {
-                                config?.handleOnChange === 'custom'
-                                    ? handleOnChange(event, newValue as AutoCompleteOption[], onChange, controllerValue)
-                                    : onChange(newValue)
-                            }
-                        }}
-
-
-                        {...(autocompleteType === 'freeSolo' && {
-                            renderTags: (tagValue: any[], getTagProps) =>
-                                tagValue?.map((option, index) => (
-                                    <Chip
-                                        label={typeof option === 'string' ? option : option?.name}
-                                        {...getTagProps({ index })}
-                                        key={index}
-                                    />
-                                ))
-                        })}
-
-                        {...(!!config?.onInputChange && {
-                            onInputChange: (_event, newValue) => config?.onInputChange?.(newValue),
-                        })}
-
-                        renderInput={(params) => (
-                            <StyledTextField
-                                {...params}
-                                label={
-                                    validators?.required ? (
-                                        <span>
-                                            {label} <span style={{ color: 'red', marginLeft: sizeConverter(20, 'spaceX') }}>*</span>
-                                        </span>
-                                    ) : label
+                    return (
+                        <StyledAutoComplete
+                            disabled={disabled}
+                            autocompleteType={autocompleteType}
+                            options={autocompleteType === 'freeSolo' ? [] : config.options}
+                            {...(!!config.isMultiple && { multiple: config?.isMultiple })}
+                            {...(!!config.isFreeSolo && { freeSolo: config?.isFreeSolo })}
+                            {...(!!config.getOptionLabel &&
+                                autocompleteType !== 'freeSolo' && {
+                                    getOptionLabel: (option: AutoCompleteOption) => config?.getOptionLabel?.(option),
+                                })}
+                            {...(!!config?.isOptionEqualToValue &&
+                                autocompleteType !== 'freeSolo' && {
+                                    isOptionEqualToValue: (opt, val) => config?.isOptionEqualToValue?.(opt, val),
+                                })}
+                            value={controllerValue ?? (config.isMultiple ? [] : null)}
+                            onChange={(event, newValue) => {
+                                if (autocompleteType === 'freeSolo') {
+                                    const cleanValues = (newValue || [])?.map((v: any) =>
+                                        typeof v === 'string' ? v : v?.name ?? v?.inputValue ?? String(v)
+                                    )
+                                    onChange(cleanValues)
+                                    return
                                 }
-                                error={!!error}
-                                helperText={error ? error.message : helperText}
-                                placeholder={placeholder}
-                                InputLabelProps={{
-                                    shrink: isValueFilled || undefined,
-                                }}
-                            />
-                        )}
 
-                        filterSelectedOptions={autocompleteType === 'searchable'}
-                    />
+                                if (config?.handleOnChange === 'restrictSingle') {
+                                    handleRestrictSingleChange(event, newValue as AutoCompleteOption, onChange)
+                                } else {
+                                    config?.handleOnChange === 'custom'
+                                        ? handleOnChange(event, newValue as AutoCompleteOption[], onChange, controllerValue)
+                                        : onChange(newValue)
+                                }
+                            }}
+                            {...(autocompleteType === 'freeSolo' && {
+                                renderTags: (tagValue: any[], getTagProps) =>
+                                    tagValue?.map((option, index) => (
+                                        <Chip
+                                            label={typeof option === 'string' ? option : option?.name}
+                                            {...getTagProps({ index })}
+                                            key={index}
+                                        />
+                                    )),
+                            })}
+                            {...(!!config?.onInputChange && {
+                                onInputChange: (_event, newValue) => config?.onInputChange?.(newValue),
+                            })}
+                            renderInput={(params) => (
+                                <StyledTextField
+                                    {...params}
+                                    label={label}
+                                    required={!!validators?.required}
+                                    error={!!error}
+                                    helperText={error ? error.message : helperText}
+                                    placeholder={placeholder}
+                                />
+                            )}
+                            filterSelectedOptions={autocompleteType === 'searchable'}
+                        />
+                    )
                 }}
             />
         </Grid>
