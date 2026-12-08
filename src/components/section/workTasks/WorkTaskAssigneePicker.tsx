@@ -1,4 +1,7 @@
-import { Alert, Autocomplete, FormControlLabel, Stack, Switch, TextField } from '@mui/material'
+import { Alert } from '@mui/material'
+import AutoCompleteComp from '@components/general/hookFromInputs/AutoComplete'
+import CheckboxComp from '@components/general/hookFromInputs/CheckboxComp'
+import TextFieldComp from '@components/general/hookFromInputs/TextFieldComp'
 import Grid from '@mui/material/Grid2'
 import { Controller, useWatch, type Control, type FieldValues } from 'react-hook-form'
 import { TASK_STATE } from '@src/data/type/lookups'
@@ -12,53 +15,44 @@ type PickerProps = {
     disabled?: boolean
     error?: string
     helperText?: string
+    inline?: boolean
 }
 
 const emptyContact: ManualAssignee = { name: '', phone: '', nationalCode: '' }
 
-export const WorkTaskAssigneePicker = ({ value, onChange, options, provinceID, disabled, error, helperText }: PickerProps) => {
+export const WorkTaskAssigneePicker = ({ value, onChange, options, provinceID, disabled, error, helperText, inline = false }: PickerProps) => {
     const person = value.mode === 'directory' ? value.person : null
     const choices = person && !options.some(o => o.id === person.id) ? [...options, person] : options
     const isLocal = (option: TechnicianOption) => provinceID != null && option.provinceID === provinceID
     const sorted = provinceID == null ? choices : [...choices.filter(isLocal), ...choices.filter(option => !isLocal(option))]
+    const sideBySide = inline && value.mode === 'directory'
+    const contactFieldSize = inline ? { xs: 12, md: 4 } : 12
     return (
-        <Stack gap={1.25}>
-            <FormControlLabel
-                label="ورود دستی مسئول"
-                control={<Switch size="small" disabled={disabled} checked={value.mode === 'manual'}
-                    onChange={(_, enabled) => onChange(enabled ? { mode: 'manual', contact: emptyContact } : emptyAssignee)} />}
-            />
+        <Grid container spacing={1.25} alignItems="center">
+            <CheckboxComp item={{ title: 'ورود دستی مسئول', disabled, size: sideBySide ? { xs: 12, sm: 4, lg: 3 } : 12 }} checked={value.mode === 'manual'}
+                onCheckedChange={enabled => onChange(enabled ? { mode: 'manual', contact: emptyContact } : emptyAssignee)} />
             {value.mode === 'directory' ? (
-                <Autocomplete
-                    size="small" fullWidth disabled={disabled} openOnFocus autoHighlight
-                    options={sorted} value={person} getOptionLabel={item => item.name} getOptionKey={item => item.id}
-                    isOptionEqualToValue={(a, b) => a.id === b.id}
+                <AutoCompleteComp size={sideBySide ? { xs: 12, sm: 8, lg: 9 } : 12}
+                    label="ارجاع به" disabled={disabled} openOnFocus autoHighlight
+                    options={sorted} selectedValue={person}
                     groupBy={provinceID == null ? undefined : option => isLocal(option) ? 'هم‌استان با کیوسک' : 'سایر افراد'}
-                    onChange={(_, selected) => onChange({ mode: 'directory', person: selected })}
-                    noOptionsText="فردی پیدا نشد"
-                    renderInput={params => <TextField {...params} label="ارجاع به" helperText={helperText} />}
-                />
+                    onSelectionChange={selected => onChange({ mode: 'directory', person: selected })}
+                    noOptionsText="فردی پیدا نشد" helperText={helperText} />
             ) : (
-                <Grid container spacing={1.25}>
-                    <Grid size={{ xs: 12, sm: 4 }}>
-                        <TextField size="small" fullWidth disabled={disabled} label="نام و نام خانوادگی"
-                            value={value.contact.name} onChange={e => onChange({ mode: 'manual', contact: { ...value.contact, name: e.target.value } })}
-                            slotProps={{ htmlInput: { maxLength: 160 } }} />
-                    </Grid>
-                    <Grid size={{ xs: 12, sm: 4 }}>
-                        <TextField size="small" fullWidth disabled={disabled} label="شماره تماس"
-                            value={value.contact.phone} onChange={e => onChange({ mode: 'manual', contact: { ...value.contact, phone: e.target.value } })}
-                            slotProps={{ htmlInput: { inputMode: 'tel', dir: 'ltr' } }} />
-                    </Grid>
-                    <Grid size={{ xs: 12, sm: 4 }}>
-                        <TextField size="small" fullWidth disabled={disabled} label="کد ملی"
-                            value={value.contact.nationalCode} onChange={e => onChange({ mode: 'manual', contact: { ...value.contact, nationalCode: e.target.value } })}
-                            slotProps={{ htmlInput: { inputMode: 'numeric', dir: 'ltr', maxLength: 10 } }} />
-                    </Grid>
-                </Grid>
+                <>
+                    <TextFieldComp size={contactFieldSize} disabled={disabled} label="نام و نام خانوادگی"
+                        textFieldProps={{ size: 'small', value: value.contact.name, inputProps: { maxLength: 160 } }}
+                        onChange={e => onChange({ mode: 'manual', contact: { ...value.contact, name: e.target.value } })} />
+                    <TextFieldComp size={contactFieldSize} disabled={disabled} label="شماره تماس"
+                        textFieldProps={{ size: 'small', value: value.contact.phone, inputProps: { inputMode: 'tel', dir: 'ltr' } }}
+                        onChange={e => onChange({ mode: 'manual', contact: { ...value.contact, phone: e.target.value } })} />
+                    <TextFieldComp size={contactFieldSize} disabled={disabled} label="کد ملی"
+                        textFieldProps={{ size: 'small', value: value.contact.nationalCode, inputProps: { inputMode: 'numeric', dir: 'ltr', maxLength: 10 } }}
+                        onChange={e => onChange({ mode: 'manual', contact: { ...value.contact, nationalCode: e.target.value } })} />
+                </>
             )}
-            {error && <Alert severity="error">{error}</Alert>}
-        </Stack>
+            {error && <Grid size={12}><Alert severity="error">{error}</Alert></Grid>}
+        </Grid>
     )
 }
 

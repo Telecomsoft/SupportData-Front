@@ -4,8 +4,8 @@ import Grid from '@mui/material/Grid2'
 import { Button, ToggleButton, ToggleButtonGroup } from '@mui/material'
 import FilterAltOffIcon from '@mui/icons-material/FilterAltOff'
 import { TASK_STATES, TASK_TYPES } from '@src/data/type/lookups'
-import StyledTextField from '@components/general/input/StyledTextField'
-import { StyledAutoComplete } from '@components/general/input/StyledAutoComplete'
+import TextFieldComp from '@components/general/hookFromInputs/TextFieldComp'
+import AutoCompleteComp from '@components/general/hookFromInputs/AutoComplete'
 import { sizeConverter } from '@utility/sizeConverter'
 import { useDevice } from '@src/hooks/useDevice'
 
@@ -63,35 +63,16 @@ const WorkTaskFilterBar = ({ value, onChange, customers, cities, technicians, is
     const inputHeight = sizeConverter(30, 'height')
 
     const combo = (label: string, options: Opt[], selected: Opt | null, set: (o: Opt | null) => void) => (
-        <StyledAutoComplete
-            size="small"
-            fullWidth
-            sx={{ '& .MuiOutlinedInput-root': { height: inputHeight } }}
-            options={options}
-            value={selected}
-            getOptionLabel={(o: any) => o.name}
-            isOptionEqualToValue={(a: any, b: any) => a.id === b.id}
-            onChange={(_, o: any) => set(o)}
-            renderInput={(p) => <StyledTextField {...p} label={label} />}
-        />
+        <AutoCompleteComp label={label} options={options} selectedValue={selected} onSelectionChange={set}
+            sx={{ '& .MuiOutlinedInput-root': { height: inputHeight } }} />
     )
     const multi = (label: string, options: Opt[], selected: Opt[], set: (o: Opt[]) => void) => (
-        <StyledAutoComplete
-            multiple
-            size="small"
-            fullWidth
-            sx={{ '& .MuiOutlinedInput-root': { minHeight: inputHeight, height: 'auto' } }}
-            options={options}
-            value={selected}
-            limitTags={1}
-            getOptionLabel={(o: any) => o.name}
-            isOptionEqualToValue={(a: any, b: any) => a.id === b.id}
-            onChange={(_, o: any) => set(o)}
-            renderInput={(p) => <StyledTextField {...p} label={label} />}
-        />
+        <AutoCompleteComp multiple label={label} options={options} selectedValue={selected} onSelectionChange={set} limitTags={1}
+            sx={{ '& .MuiOutlinedInput-root': { minHeight: inputHeight, height: 'auto' } }} />
     )
     const text = (label: string, field: 'kioskSerial' | 'branchCode' | 'branchName') => (
-        <StyledTextField size="small" fullWidth label={label} value={typed[field]} onChange={(e) => setTyped((p) => ({ ...p, [field]: e.target.value }))} />
+        <TextFieldComp label={label} textFieldProps={{ size: 'small', value: typed[field] }}
+            onChange={e => setTyped(p => ({ ...p, [field]: e.target.value }))} />
     )
    const date = (label: string, current: string | null, set: (iso: string | null) => void, end: boolean) => (
     <JalaliFilterDate

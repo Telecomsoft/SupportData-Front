@@ -66,11 +66,3 @@ export const buildPaymentForm = (): DialogArrayType[] => [
     { label: 'شماره پیگیری / مرجع پرداخت', value: 'paymentRef', kind: 'textField', size: 12, component: TextFieldComp, ltr: true },
     { label: 'تاریخ پرداخت (خالی = امروز)', value: 'paidAt', type: 'date', kind: 'textField', size: 12, component: JalaliDatePicker },
 ]
-
-/** POST api/WorkTask/ReplaceKioskPart: the faulty part comes out of the kiosk, a part from the technician's stock goes in. */
-export const buildReplacePartForm = (): DialogArrayType[] => [
-    { label: 'قطعه‌ی خارج‌شونده (خراب)', value: 'removeKioskPartID', kind: 'combo', type: 'choice', size: 12, component: AutoCompleteComp },
-    { label: 'قطعه‌ی نصب‌شونده (از موجودی تکنسین)', value: 'fitDeviceModelID', kind: 'combo', type: 'choice', size: 12, component: AutoCompleteComp },
-    { label: 'سریال قطعه‌ی نصب‌شونده', value: 'fitSerial', kind: 'textField', size: 12, component: TextFieldComp, ltr: true, helperText: 'فقط برای قطعاتی که سریال دارند' },
-    { label: 'توضیح', value: 'note', kind: 'textField', multiline: true, maxRows: 3, size: 12, component: TextFieldComp },
-]

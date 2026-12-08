@@ -35,7 +35,7 @@ import { buildPayload } from '@utility/buildPayload'
 import { useWorkTaskPdf } from '@hooks/useWorkTaskPdf'
 import WorkTaskBulkBar from '@components/section/workTasks/WorkTaskBulkBar'
 import WorkTaskStepButton from '@components/section/workTasks/WorkTaskStepButton'
-import StyledTextField from '@components/general/input/StyledTextField'
+import TextFieldComp from '@components/general/hookFromInputs/TextFieldComp'
 import WorkTaskFilterBar, { EMPTY_WORKTASK_FILTER, WorkTaskFilterState } from '@components/section/workTasks/WorkTaskFilterBar'
 
 export const Route = createFileRoute('/(workTasks)/workTasksList')({
@@ -220,7 +220,8 @@ function WorkTasksList({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
             ) : isMobile ? (
                 // ---------------- mobile: search + cards + "load more" ----------------
                 <Box sx={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', overflowY: 'auto', gap: 1.5 ,pb: isMobile ? 35 : 0, }}>
-                    <StyledTextField size="small" placeholder="جستجو در شرح مشکل و توضیحات" value={mobileSearch} onChange={(e) => setMobileSearch(e.target.value)} />
+                    <TextFieldComp placeholder="جستجو در شرح مشکل و توضیحات" textFieldProps={{ size: 'small', value: mobileSearch }}
+                        onChange={e => setMobileSearch(e.target.value)} />
                     <WorkTaskFilterBar value={filter} onChange={changeFilter} customers={lookups.options.customerID} cities={lookups.options.cityID} technicians={lookups.options.assignedToID} isCustomer={isCustomer} />
                     {mobileItems.map((t) => <WorkTaskMobileCard key={t.id} task={t} onOpen={() => open(t.id)} />)}
                     {mobileItems.length < total && (

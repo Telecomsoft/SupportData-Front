@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState, FormEvent, ReactNode } from 'react'
 import axios from 'axios'
 import { useQuery } from '@tanstack/react-query'
 import type { SxProps, Theme } from '@mui/material'
-import { Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, IconButton, InputAdornment, MenuItem, Paper, Skeleton, Stack, TextField, Typography } from '@mui/material'
+import { Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, IconButton, InputAdornment, MenuItem, Paper, Skeleton, Stack, Typography } from '@mui/material'
+import TextFieldComp from '@components/general/hookFromInputs/TextFieldComp'
 import AccountBalanceOutlined from '@mui/icons-material/AccountBalanceOutlined'
 import LockOutlined from '@mui/icons-material/LockOutlined'
 import Close from '@mui/icons-material/Close'
@@ -306,39 +307,32 @@ export default function HelpdeskDrafts({ review, version, show, setShow, loadOnM
                                 '& .MuiFormControl-root': { minWidth: 0 },
                             }}
                         >
-                            <TextField
-                                size="small"
+                            <TextFieldComp
                                 label={DRAFT_TEXT.search}
-                                value={draftSearch}
-                                onChange={(event) => setDraftSearch(event.target.value)}
-                                sx={{ gridColumn: { xs: '1 / -1', sm: 'auto' }, ...fieldSx }}
-                                inputProps={{ enterKeyHint: 'search' }}
+                                textFieldProps={{ size: 'small', value: draftSearch, inputProps: { enterKeyHint: 'search' } }}
+                                onChange={event => setDraftSearch(event.target.value)}
+                                sx={{ gridColumn: { xs: '1 / -1', sm: 'auto' } }}
+                                textFieldSx={fieldSx}
                                 InputProps={{ startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> }}
                             />
-                            <TextField
-                                select
-                                size="small"
+                            <TextFieldComp
                                 label={DRAFT_TEXT.stateFilter}
-                                value={draftState}
-                                onChange={(event) => setDraftState(event.target.value)}
-                                sx={fieldSx}
-                                SelectProps={selectProps}
+                                textFieldProps={{ select: true, size: 'small', value: draftState, SelectProps: selectProps }}
+                                onChange={event => setDraftState(event.target.value)}
+                                textFieldSx={fieldSx}
                             >
                                 <MenuItem value="">{DRAFT_TEXT.allStates}</MenuItem>
                                 {states.map((state) => <MenuItem key={state} value={state}>{state}</MenuItem>)}
-                            </TextField>
-                            <TextField
-                                select
-                                size="small"
+                            </TextFieldComp>
+                            <TextFieldComp
                                 label={DRAFT_TEXT.branchFilter}
-                                value={draftBranch}
-                                onChange={(event) => setDraftBranch(event.target.value)}
-                                sx={fieldSx}
-                                SelectProps={selectProps}
+                                textFieldProps={{ select: true, size: 'small', value: draftBranch, SelectProps: selectProps }}
+                                onChange={event => setDraftBranch(event.target.value)}
+                                textFieldSx={fieldSx}
                             >
                                 <MenuItem value="">{DRAFT_TEXT.allBranches}</MenuItem>
                                 {branches.map(([code, label]) => <MenuItem key={code} value={code}>{label}</MenuItem>)}
-                            </TextField>
+                            </TextFieldComp>
                         </Box>
                         <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.75 }}>{DRAFT_TEXT.pageFilterNote}</Typography>
                     </Box>
@@ -437,12 +431,11 @@ export default function HelpdeskDrafts({ review, version, show, setShow, loadOnM
             <Box component="form" onSubmit={submit} sx={{ display: 'flex', flexDirection: 'column', flex: '1 1 auto', minHeight: 0 }}>
                 <DialogContent sx={{ px: { xs: 1.5, sm: 3 }, pt: { xs: 2, sm: 2.5 }, overscrollBehavior: 'contain' }}>
                     <Stack gap={2}>
-                        <TextField
-                            required autoFocus name="username" label={DRAFT_TEXT.username}
-                            autoComplete="username" sx={fieldSx}
-                            inputProps={{ autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false }}
-                        />
-                        <TextField required type="password" name="password" label={DRAFT_TEXT.password} autoComplete="off" sx={fieldSx} />
+                        <TextFieldComp autoFocus label={DRAFT_TEXT.username} textFieldSx={fieldSx}
+                            textFieldProps={{ required: true, name: 'username', autoComplete: 'username',
+                                inputProps: { autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false } }} />
+                        <TextFieldComp type="password" label={DRAFT_TEXT.password} textFieldSx={fieldSx}
+                            textFieldProps={{ required: true, name: 'password', autoComplete: 'off' }} />
                         <Paper variant="outlined" sx={{ p: 1.25, borderRadius: radius.field }}>
                             <Stack direction="row" gap={1} justifyContent="space-between" alignItems="center" minHeight={50}>
                                 {challenge
@@ -451,11 +444,10 @@ export default function HelpdeskDrafts({ review, version, show, setShow, loadOnM
                                 <IconButton disabled={busy} aria-label={DRAFT_TEXT.newCaptcha} title={DRAFT_TEXT.newCaptcha} onClick={start}><Refresh /></IconButton>
                             </Stack>
                         </Paper>
-                        <TextField
-                            required name="captcha" label={DRAFT_TEXT.captchaInput} autoComplete="off" sx={fieldSx}
-                            value={answer} onChange={e => setAnswer(e.target.value)}
-                            inputProps={{ dir: 'ltr', autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false }}
-                        />
+                        <TextFieldComp label={DRAFT_TEXT.captchaInput} textFieldSx={fieldSx}
+                            textFieldProps={{ required: true, name: 'captcha', autoComplete: 'off', value: answer,
+                                inputProps: { dir: 'ltr', autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false } }}
+                            onChange={e => setAnswer(e.target.value)} />
                         {error && <Alert severity="error" sx={alertSx}>{error}</Alert>}
                     </Stack>
                 </DialogContent>

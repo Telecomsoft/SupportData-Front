@@ -3,12 +3,12 @@ import { useMemo, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import {
     Alert, Box, Chip, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Paper, Stack, Tab, Table, TableBody, TableCell, TableContainer,
-    TableHead, TablePagination, TableRow, Tabs, TextField, Typography,
+    TableHead, TablePagination, TableRow, Tabs, Typography,
 } from '@mui/material'
 import Button from '@mui/material/Button'
 import PlayArrowIcon from '@mui/icons-material/PlayArrowRounded'
 import CustomCircularProgress from '@components/general/CustomCircularProgress'
-import StyledTextField from '@components/general/input/StyledTextField'
+import TextFieldComp from '@components/general/hookFromInputs/TextFieldComp'
 import { SNACKBAR_SEVERITIES } from '@components/hoc/withSnackbar'
 import { useGetData } from '@hooks/useGetData'
 import { usePostData } from '@hooks/usePostData'
@@ -139,14 +139,17 @@ const PeriodicVisitsPage = ({ snackbarOpen }: { snackbarOpen: snackbarOpenType }
                 {tab === 'plan' ? (
                     <>
                         <Stack direction={{ xs: 'column', md: 'row' }} gap={1.5} alignItems={{ md: 'center' }} flexWrap="wrap" sx={{ p: 2, borderBottom: '1px solid', borderColor: 'divider' }}>
-                            <StyledTextField size="small" label="جستجو" value={search} onChange={(e) => { setSearch(e.target.value); setPage(0) }} sx={{ width: { md: 220 } }} />
-                            <TextField select size="small" label="قرارداد" value={contract} onChange={(e) => { setContract(e.target.value === '' ? '' : Number(e.target.value)); setPage(0) }} sx={{ minWidth: 200 }}>
+                            <TextFieldComp label="جستجو" textFieldProps={{ size: 'small', value: search }}
+                                onChange={e => { setSearch(e.target.value); setPage(0) }} sx={{ width: { md: 220 } }} />
+                            <TextFieldComp label="قرارداد" textFieldProps={{ select: true, size: 'small', value: contract }}
+                                onChange={e => { setContract(e.target.value === '' ? '' : Number(e.target.value)); setPage(0) }} sx={{ minWidth: 200 }}>
                                 <MenuItem value="">همه‌ی قراردادها</MenuItem>
                                 {contracts.map(([id, name]) => <MenuItem key={id} value={id}>{name}</MenuItem>)}
-                            </TextField>
-                            <TextField select size="small" label="نمایش تا" value={look} onChange={(e) => { setLook(Number(e.target.value)); setPage(0) }} sx={{ minWidth: 150 }}>
+                            </TextFieldComp>
+                            <TextFieldComp label="نمایش تا" textFieldProps={{ select: true, size: 'small', value: look }}
+                                onChange={e => { setLook(Number(e.target.value)); setPage(0) }} sx={{ minWidth: 150 }}>
                                 {[30, 60, 120, 200].map((d) => <MenuItem key={d} value={d}>{num(d)} روز آینده</MenuItem>)}
-                            </TextField>
+                            </TextFieldComp>
                             <Stack direction="row" gap={1} flexWrap="wrap">
                                 <Chip label={`همه (${num(inContract.length)})`} clickable color={filter === 0 ? 'primary' : 'default'} variant={filter === 0 ? 'filled' : 'outlined'} onClick={() => { setFilter(0); setPage(0) }} />
                                 {[CREATE, UPCOMING, GENERATED, EXISTING].map((s) => (

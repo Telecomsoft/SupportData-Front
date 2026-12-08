@@ -14,7 +14,7 @@ import { useGetAuthorizationConfig } from '@hooks/useGetAuthorizationConfig'
 import { useAccessCheck } from '@utility/accessCheck'
 import { useDevice } from '@hooks/useDevice'
 import getEndpoint from '@utility/getEndPoint'
-import StyledTextField from '@components/general/input/StyledTextField'
+import TextFieldComp from '@components/general/hookFromInputs/TextFieldComp'
 
 const NEXT_STEP: Record<number, { to: number; color: 'primary' | 'success' }> = {
     [TASK_STATE.DRAFT]: { to: TASK_STATE.NEW, color: 'primary' },
@@ -174,7 +174,7 @@ const WorkTaskStepButton = ({ task, snackbarOpen, onDone, variant = 'outlined' }
                                 {step.confirm}
                             </Typography>
                             {error && <Alert severity="error" sx={{ fontSize: '0.8rem', borderRadius: 2 }}>{error}</Alert>}
-                            <StyledTextField label="توضیح (اختیاری)" value={note} onChange={(e) => setNote(e.target.value)} multiline maxRows={4} />
+                            <TextFieldComp label="توضیح (اختیاری)" textFieldProps={{ value: note }} onChange={e => setNote(e.target.value)} multiline maxRows={4} />
                         </Stack>
                     </Box>
 
@@ -206,7 +206,7 @@ const WorkTaskStepButton = ({ task, snackbarOpen, onDone, variant = 'outlined' }
                         <Stack gap={2} sx={{ pt: 1 }}>
                             <Typography>{step.confirm}</Typography>
                             {error && <Alert severity="error">{error}</Alert>}
-                            <StyledTextField label="توضیح (اختیاری)" value={note} onChange={(e) => setNote(e.target.value)} multiline maxRows={3} />
+                            <TextFieldComp label="توضیح (اختیاری)" textFieldProps={{ value: note }} onChange={e => setNote(e.target.value)} multiline maxRows={3} />
                         </Stack>
                     </DialogContent>
                     <DialogActions sx={{ px: 3, pb: 2, flexWrap: 'wrap', gap: 1 }}>

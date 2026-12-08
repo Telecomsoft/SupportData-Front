@@ -11,6 +11,7 @@ import { AutoCompleteOption, AutoCompleteT, AutoCompleteObjectT } from '@src/dat
 import { usePostData } from '@src/hooks/usePostData'
 import { handleRequestWithDelay } from '@src/utility/handleRequestWithDelay'
 import Chip from '@mui/material/Chip'
+import type { SxProps, Theme } from '@mui/material/styles'
 
 export type AutoCompleteCompProps = {
     autoCompleteOption?: AutoCompleteOption[]
@@ -21,7 +22,7 @@ export type AutoCompleteCompProps = {
     disabled?: boolean
 } & TextFieldCompProps
 
-const AutoCompleteComp = ({
+const RegisteredAutoComplete = ({
     autoCompleteOption,
     label,
     value,
@@ -210,5 +211,55 @@ const AutoCompleteComp = ({
         </Grid>
     )
 }
+
+type ControlledAutoCompleteProps<TOption extends AutoCompleteOption> = {
+    label: string
+    options: TOption[]
+    disabled?: boolean
+    required?: boolean
+    openOnFocus?: boolean
+    autoHighlight?: boolean
+    groupBy?: (option: TOption) => string
+    helperText?: TextFieldCompProps['helperText']
+    noOptionsText?: string
+    limitTags?: number
+    size?: TextFieldCompProps['size']
+    sx?: SxProps<Theme>
+} & (
+    | { multiple?: false; selectedValue: TOption | null; onSelectionChange: (selection: TOption | null) => void }
+    | { multiple: true; selectedValue: TOption[]; onSelectionChange: (selection: TOption[]) => void }
+)
+
+const ControlledAutoComplete = <TOption extends AutoCompleteOption>(props: ControlledAutoCompleteProps<TOption>) => {
+    const field = <StyledAutoComplete
+        size="small"
+        fullWidth
+        options={props.options}
+        value={props.selectedValue}
+        multiple={props.multiple}
+        disabled={props.disabled}
+        disableClearable={props.required}
+        openOnFocus={props.openOnFocus}
+        autoHighlight={props.autoHighlight}
+        groupBy={props.groupBy}
+        noOptionsText={props.noOptionsText}
+        limitTags={props.limitTags}
+        sx={props.sx}
+        getOptionLabel={option => option.name}
+        getOptionKey={option => option.id}
+        isOptionEqualToValue={(option, selected) => option.id === selected.id}
+        onChange={(_, selected) => {
+            if (props.multiple) props.onSelectionChange(selected as TOption[])
+            else props.onSelectionChange(selected as TOption | null)
+        }}
+        renderInput={params => <StyledTextField {...params} label={props.label}
+            required={props.required} helperText={props.helperText} />}
+    />
+    return props.size === undefined ? field : <Grid size={props.size}>{field}</Grid>
+}
+
+const AutoCompleteComp = <TOption extends AutoCompleteOption>(
+    props: AutoCompleteCompProps | ControlledAutoCompleteProps<TOption>,
+) => 'selectedValue' in props ? <ControlledAutoComplete {...props} /> : <RegisteredAutoComplete {...props} />
 
 export default AutoCompleteComp

@@ -1,33 +1,32 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { useState } from 'react'
-import { Box, Button, Chip, IconButton, Paper, Stack, Tab, Tabs, Typography } from '@mui/material'
+import { createFileRoute, Link } from '@tanstack/react-router'
+import { useRef, useState } from 'react'
+import { Alert, Box, Button, Chip, IconButton, Link as MuiLink, ListItemIcon, Menu, MenuItem, Paper, Skeleton, Stack, Tab, Tabs, Tooltip, Typography } from '@mui/material'
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward'
 import PersonAddIcon from '@mui/icons-material/PersonAdd'
-import SwapHorizIcon from '@mui/icons-material/SwapHoriz'
 import AssignmentTurnedInIcon from '@mui/icons-material/AssignmentTurnedIn'
 import PaymentsIcon from '@mui/icons-material/Payments'
 import EditCalendarIcon from '@mui/icons-material/EditCalendar'
-import BusinessIcon from '@mui/icons-material/Business'
-import AtmIcon from '@mui/icons-material/Atm'
-import EngineeringIcon from '@mui/icons-material/Engineering'
+import AssignmentOutlinedIcon from '@mui/icons-material/AssignmentOutlined'
+import MoreHorizIcon from '@mui/icons-material/MoreHoriz'
+import AttachFileIcon from '@mui/icons-material/AttachFile'
+import HistoryIcon from '@mui/icons-material/History'
 import LockIcon from '@mui/icons-material/Lock'
 import { SNACKBAR_SEVERITIES, withSnackbar } from '@components/hoc/withSnackbar'
 import { snackbarOpenType } from '@type/snackbarOpen'
 import GeneralDialog from '@components/general/GeneralDialog'
 import GeneralConfirmDialog from '@components/general/GeneralConfirmDialog'
-import CustomCircularProgress from '@components/general/CustomCircularProgress'
 import WorkTaskStateChip from '@components/section/workTasks/WorkTaskStateChip'
 import WorkTaskInfoTab from '@components/section/workTasks/WorkTaskInfoTab'
-import WorkTaskCostsTab from '@components/section/workTasks/WorkTaskCostsTab'
 import WorkTaskLogTab from '@components/section/workTasks/WorkTaskLogTab'
 import WorkTaskAttachmentsTab from '@components/section/workTasks/WorkTaskAttachmentsTab'
 import { num } from '@components/section/statements/statementFormat'
 import WorkTaskDetailsForm from '@components/section/workTasks/WorkTaskDetailsForm'
+import WorkTaskPartInventory from '@components/section/workTasks/WorkTaskPartInventory'
 import {
-    buildAssignForm, buildChangeStateForm, buildCorrectDatesForm, buildPaymentForm, buildReplacePartForm,
+    buildAssignForm, buildChangeStateForm, buildCorrectDatesForm, buildPaymentForm,
 } from '@src/data/dialogArrays/workTaskForm'
-import { isTaskClosed, TASK_STATE } from '@src/data/type/lookups'
+import { isTaskClosed, nameOf, TASK_STATE, TASK_TYPES } from '@src/data/type/lookups'
 import { canAssignWorkTask, useWorkTaskTransitions, type TaskTransition } from '@hooks/useWorkTaskTransitions'
 import { assigneePayload, taskHasAssignee, type TaskAssignee } from '@src/data/type/workTaskAssignment'
 import { useWorkTaskLookups } from '@hooks/useWorkTaskLookups'
@@ -35,7 +34,8 @@ import { useGetData } from '@hooks/useGetData'
 import { usePutData } from '@hooks/usePutData'
 import { useUserScope } from '@hooks/useUserScope'
 import { useAccessCheck } from '@utility/accessCheck'
-import { useDevice } from '@hooks/useDevice'
+import { dateFn } from '@utility/dateConverter'
+import { WorkTaskField } from '@components/section/workTasks/WorkTaskSection'
 import { buildPayload } from '@utility/buildPayload'
 
 export const Route = createFileRoute('/(workTasks)/workTaskDetail/$workTaskId')({
@@ -43,83 +43,118 @@ export const Route = createFileRoute('/(workTasks)/workTaskDetail/$workTaskId')(
     staticData: { breadcrumb: 'مشخصات دستورکار' },
 })
 
-// ---- این سه عدد را با پروژه‌ات هماهنگ کن (فقط موبایل) ----
-// فاصله‌ی بالای صفحه تا شروع محتوا (AppBar + breadcrumb + ...)؛ در اسکرین‌شات حدود ۱۲۳
-const MOBILE_TOP_OFFSET = 123
-// ارتفاع واقعی BottomNav؛ در اسکرین‌شات حدود ۵۷-۶۰
-const BOTTOM_NAV_HEIGHT = 60
-// فاصله‌ی بین انتهای محتوا و BottomNav
-const BOTTOM_NAV_GAP = 16
+type TaskTab = 'info' | 'files' | 'log'
+
+const tabAttributes = (tab: TaskTab) => ({
+    value: tab, id: `work-task-tab-${tab}`, 'aria-controls': `work-task-panel-${tab}`,
+})
+const panelAttributes = (tab: TaskTab, activeTab: TaskTab) => ({
+    role: 'tabpanel', id: `work-task-panel-${tab}`, 'aria-labelledby': `work-task-tab-${tab}`,
+    hidden: tab !== activeTab, tabIndex: 0,
+})
+
+const forwardState: Record<number, number> = {
+    [TASK_STATE.DRAFT]: TASK_STATE.NEW,
+    [TASK_STATE.NEW]: TASK_STATE.DONE,
+    [TASK_STATE.ASSIGNED]: TASK_STATE.DONE,
+    [TASK_STATE.DONE]: TASK_STATE.FINISHED,
+    [TASK_STATE.FINISHED]: TASK_STATE.DONE,
+}
+
+const statusActionLabel = (transition: TaskTransition) => {
+    if (transition.to === TASK_STATE.DONE && transition.from !== TASK_STATE.FINISHED) return 'ثبت انجام کار'
+    if (transition.to === TASK_STATE.FINISHED) return 'اتمام دستورکار'
+    return transition.label
+}
+
+const actionButton = { minHeight: 40, fontWeight: 700, borderRadius: 2, textTransform: 'none' } as const
 
 type Dialog =
-    | { kind: 'assign' | 'dates' | 'payment' | 'form' | 'part' }
+    | { kind: 'assign' | 'dates' | 'payment' | 'form' }
     | { kind: 'state'; transition: TaskTransition }
     | null
 
 function WorkTaskDetail({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
     const { workTaskId } = Route.useParams()
     const id = Number(workTaskId)
-    const navigate = useNavigate()
-    const { isMobile } = useDevice()
     const { accessCheck, canPerform } = useAccessCheck()
-    const { isCustomer, isFieldTechnician, personnelID } = useUserScope()
+    const { isCustomer } = useUserScope()
     const lookups = useWorkTaskLookups()
     const stateRules = useWorkTaskTransitions()
-
-    // انتخاب مقدار: موبایل / دسکتاپ (به‌جای breakpoint، با همان isMobile که BottomNav استفاده می‌کند)
-    const r = (m: any, d: any) => (isMobile ? m : d)
 
     const taskQuery = useGetData<any>(`api/WorkTask/GetWorkTask/${id}`, 'worktask-detail', { ids: [String(id)] })
     const t = taskQuery.data?.value
 
-    const [tab, setTab] = useState<'info' | 'files' | 'log'>('info')
+    const [activeTab, setTab] = useState<TaskTab>('info')
+    const [actionAnchor, setActionAnchor] = useState<HTMLElement | null>(null)
+    const tabBarRef = useRef<HTMLDivElement>(null)
+    const panelRef = useRef<HTMLDivElement>(null)
     const [dialog, setDialog] = useState<Dialog>(null)
     const [refreshKey, setRefreshKey] = useState(0)
 
-    // "replace part": the part comes from the TECHNICIAN's own stock (the logged-in technician, else the one the task is assigned to)
-    const partTechID: number | null = (isFieldTechnician ? personnelID : t?.assignedToID) ?? null
-    const partsOpen = dialog?.kind === 'part'
-    const kioskParts = useGetData<any[]>(`api/Kiosk/ListKioskParts/${t?.kioskID}`, 'wt-replace-kiosk-parts', { ids: [String(t?.kioskID)], enabled: partsOpen && !!t?.kioskID })
-    const myParts = useGetData<any[]>(`api/PartTransfer/MyParts?technicianID=${partTechID}`, 'wt-replace-my-parts', { ids: [String(partTechID)], enabled: partsOpen && !!partTechID })
+    const hasWrite = accessCheck({ accessInfoId: 111, KindAccessInfo: 'writeAccess' })
+    const allowedStates = useGetData<{ state: number }[]>(`api/WorkTask/AllowedStates/${id}`, 'worktask-allowed-states', {
+        enabled: Boolean(t && !isCustomer && !t.isLocked && hasWrite),
+        ids: [String(id), String(t?.updatedAt), String(refreshKey)],
+    })
+    const allowedDestinations = allowedStates.data?.error ? undefined : allowedStates.data?.value
+
     const confirmForm = usePutData<any, any>(`api/WorkTask/ConfirmServiceForm/${id}`, 'wt-confirm-form')
 
-    const afterAction = () => { taskQuery.refetch(); setRefreshKey((k) => k + 1) }
+    const afterAction = () => {
+        setRefreshKey((k) => k + 1)
+        return taskQuery.refetch()
+    }
+    const afterFormSave = async () => {
+        const result = await afterAction()
+        return result.isSuccess && !result.data?.error ? result.data?.value : undefined
+    }
 
     if (taskQuery.isLoading || lookups.isLoading) {
         return (
-            <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '60vh' }}>
-                <CustomCircularProgress thickness={2} size={52} />
-            </Box>
-        )
-    }
-    if (!t) {
-        return (
-            <Paper sx={{ p: 3, m: 2, textAlign: 'center', borderRadius: 2.5 }}>
-                <Typography variant="body2" color="text.secondary">{taskQuery.data?.errorMessage ?? 'دستورکار پیدا نشد'}</Typography>
-            </Paper>
+            <Stack role="status" aria-label="در حال بارگذاری دستورکار" gap={2} sx={{ width: '100%', maxWidth: 1440, mx: 'auto', p: 2 }}>
+                <Skeleton animation="wave" variant="rounded" height={150} />
+                <Skeleton animation="wave" variant="rounded" height={52} />
+                <Skeleton animation="wave" variant="rounded" height={200} />
+            </Stack>
         )
     }
 
-    // ---- what this user may do now. The server checks everything again; this only decides which buttons show ----
-    const hasWrite = accessCheck({ accessInfoId: 111, KindAccessInfo: 'writeAccess' })
+    if (!t) {
+        const failed = taskQuery.isError || Boolean(taskQuery.data?.error)
+        return (
+            <Stack alignItems="flex-start" gap={2} sx={{ width: '100%', p: 2 }}>
+                <Button component={Link} to="/workTasksList" startIcon={<ArrowForwardIcon />} sx={actionButton}>فهرست دستورکارها</Button>
+                <Alert severity={failed ? 'error' : 'info'} sx={{ width: '100%' }}
+                    action={failed && <Button color="inherit" onClick={() => void taskQuery.refetch()}
+                        disabled={taskQuery.isFetching}>تلاش مجدد</Button>}>
+                    {taskQuery.data?.errorMessage || (failed ? 'بارگذاری دستورکار انجام نشد.' : 'دستورکار پیدا نشد.')}
+                </Alert>
+            </Stack>
+        )
+    }
+
+    // The server checks the workflow again when the action is submitted.
     const locked = !!t.isLocked                                   // in an approved statement: nothing can change
     const closed = isTaskClosed(t.state)
     const staff = !isCustomer && !locked
     const canEdit = staff && canPerform(202) && (!closed || canPerform(207))
     const canAssign = staff && canAssignWorkTask(t.state, stateRules, canPerform)
-    const transitions = staff && hasWrite
-        ? stateRules.filter((x) => x.from === t.state && (x.permission === 0 || canPerform(x.permission)))
-        : []
+    const hasAssignee = taskHasAssignee(t)
+    const statusActions = staff && hasWrite ? stateRules.filter(transition => {
+        if (transition.from !== t.state || (transition.permission !== 0 && !canPerform(transition.permission))) return false
+        if (transition.to === TASK_STATE.ASSIGNED && (t.state === TASK_STATE.NEW || !hasAssignee)) return false
+        // The allowed-steps endpoint omits return to draft, which has its own permission and requires a reason.
+        return transition.to === TASK_STATE.DRAFT || (!allowedStates.isPending &&
+            (allowedDestinations?.some(step => step.state === transition.to) ?? true))
+    }) : []
     const canCorrectDates = staff && canPerform(210)
     const canConfirmForm = staff && canPerform(208) && !t.serviceFormReceived
     const canPay = staff && hasWrite && t.state !== TASK_STATE.DRAFT
-    const canReplacePart = staff && hasWrite && !!t.kioskID && t.state !== TASK_STATE.DRAFT && (!closed || canPerform(207))
 
-    const nextStates = transitions.filter(tr => tr.to !== TASK_STATE.ASSIGNED || canAssign || taskHasAssignee(t)).map(tr => tr.to)
-    const section = { canEdit, onSaved: afterAction, snackbarOpen }
+    const section = { canEdit, onSaved: afterFormSave, snackbarOpen }
     const close = () => setDialog(null)
-    const pick = (k: 'dates' | 'payment' | 'form' | 'part') => {
-        if (k === 'part' && !partTechID) return snackbarOpen('اول دستورکار را به یک تکنسین ارجاع بده؛ قطعه از موجودی او نصب می‌شود', SNACKBAR_SEVERITIES.ERROR)
+    const pick = (k: 'dates' | 'payment' | 'form') => {
         setDialog({ kind: k })
     }
     // the confirm dialog treats any reply as success, but the server refuses with HTTP 200 + error != 0,
@@ -133,315 +168,185 @@ function WorkTaskDetail({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
             onError: (err: Error) => snackbarOpen(err.message, SNACKBAR_SEVERITIES.ERROR),
         })
 
-    const chipH = r(21, 19)
-    const chipFs = r('0.7rem', '0.66rem')
-    const iconFs = r(15, 13)
+    const primaryTransition = statusActions.find(tr => tr.to === forwardState[tr.from])
+    const primaryAssignment = canAssign && (t.state === TASK_STATE.NEW || !hasAssignee || !primaryTransition)
+    const hasMoreActions = canConfirmForm || canPay || canCorrectDates
+    const assignmentLabel = hasAssignee ? 'ارجاع مجدد' : 'ارجاع دستورکار'
+    const typeName = t.typeName || nameOf(TASK_TYPES, t.workTaskType)
+    const contractorName = isCustomer ? undefined : t.contractorName
+    const attachmentCount = t.attachments?.length ?? 0
+
+    const openFromMenu = (action: () => void) => {
+        setActionAnchor(null)
+        action()
+    }
 
     return (
-        <Box
-            sx={{
-                width: '100%',
-                maxWidth: '100vw',
-                minWidth: 0,
-                boxSizing: 'border-box',
-                contain: 'inline-size',      
-                overflowX: 'hidden',
-                height: r(
-                    `calc(100dvh - ${MOBILE_TOP_OFFSET}px - ${BOTTOM_NAV_HEIGHT + BOTTOM_NAV_GAP}px - env(safe-area-inset-bottom, 0px))`,
-                    'calc(100vh - 112px)',
-                ),
-                overflowY: r('auto', 'hidden'),
-                overscrollBehavior: 'contain',
-                display: 'flex',
-                flexDirection: 'column',
-                px: r(1.25, 1.5),
-            }}
-        >
-            {/* header */}
-            <Paper
-                elevation={0}
-                sx={{
-                    p: r(1.25, 1),
-                    mb: r(1, 0.9),
-                    width: '100%',
-                    minWidth: 0,
-                    maxWidth: '100%',
-                    borderRadius: r(2.5, 2),
-                    border: '1px solid',
-                    borderColor: 'divider',
-                    backgroundColor: 'background.paper',
-                    boxShadow: '0px 2px 8px rgba(0,0,0,0.04)',
-                    flexShrink: 0,
-                    overflow: 'hidden',
-                    boxSizing: 'border-box',
-                }}
-            >
-                <Stack
-                    direction={r('column', 'row')}
-                    alignItems={r('stretch', 'center')}
-                    justifyContent="space-between"
-                    gap={1}
-                    sx={{ minWidth: 0, width: '100%' }}
-                >
-                    <Stack direction="row" alignItems="flex-start" gap={r(0.9, 1)} sx={{ minWidth: 0, flex: 1 }}>
-                        <IconButton
-                            size="small"
-                            onClick={() => navigate({ to: '/workTasksList' })}
-                            sx={{
-                                bgcolor: 'action.hover',
-                                '&:hover': { bgcolor: 'action.selected' },
-                                borderRadius: 1.75,
-                                flexShrink: 0,
-                                p: r(0.6, 0.45),
-                            }}
-                        >
-                            <ArrowForwardIcon sx={{ fontSize: r(18, 16) }} />
-                        </IconButton>
-
-                        <Box sx={{ minWidth: 0, flex: 1 }}>
-                            <Stack direction="row" alignItems="center" gap={0.6} flexWrap="wrap" mb={0.35}>
-                                <Typography
-                                    fontWeight="bold"
-                                    color="text.primary"
-                                    sx={{ fontSize: r('0.9rem', '0.84rem'), lineHeight: 1.3 }}
-                                >
-                                    دستورکار #{t.id}
+        <Box sx={(theme) => ({
+            width: '100%',
+            minWidth: 0,
+            // MobileLayout starts the content after 14 spacing units. The fixed bottom navigation is 56 px tall.
+            height: { xs: `calc(100dvh - ${theme.spacing(14)} - 56px - env(safe-area-inset-bottom, 0px))`, sm: 'auto' },
+            overflowY: { xs: 'auto', sm: 'visible' },
+        })}>
+            <Stack sx={{ maxWidth: 1440, mx: 'auto', px: { xs: 0.25, sm: 2, lg: 3 }, pt: 1, pb: 3, minWidth: 0 }}>
+                <Paper component="header" variant="outlined" sx={{ borderRadius: '12px 12px 0 0', borderBottom: 0 }}>
+                    <Stack direction={{ xs: 'column', md: 'row' }} alignItems={{ xs: 'stretch', md: 'flex-start' }}
+                        justifyContent="space-between" gap={1.25} sx={{ px: { xs: 1.5, md: 2 }, py: 1.5 }}>
+                        <Stack direction="row" gap={1} alignItems="flex-start" sx={{ minWidth: 0 }}>
+                            <Tooltip title="فهرست دستورکارها">
+                                <IconButton component={Link} to="/workTasksList" aria-label="بازگشت به فهرست دستورکارها"
+                                    sx={{ flexShrink: 0, width: 44, height: 44, borderRadius: 2, bgcolor: 'action.hover', color: 'primary.main' }}>
+                                    <ArrowForwardIcon fontSize="small" />
+                                </IconButton>
+                            </Tooltip>
+                            <Box sx={{ minWidth: 0 }}>
+                                <Typography component="h1" sx={{ fontSize: { xs: '1.3rem', sm: '1.65rem' }, fontWeight: 700, lineHeight: 1.4 }}>
+                                    دستورکار <bdi dir="ltr">#{num(t.id)}</bdi>
                                 </Typography>
-                                {t.typeName && (
-                                    <Chip size="small" variant="outlined" label={t.typeName} sx={{ height: chipH, fontSize: chipFs }} />
-                                )}
-                                <Box sx={{ '& .MuiChip-root': { height: chipH, fontSize: chipFs } }}>
+                                <Stack direction="row" useFlexGap flexWrap="wrap" alignItems="center" gap={0.75} sx={{ mt: 1 }}>
                                     <WorkTaskStateChip task={t} />
-                                </Box>
-                                {t.isOverdue && (
-                                    <Chip size="small" color="error" label="دیرکرد" sx={{ height: chipH, fontSize: chipFs }} />
-                                )}
-                                {locked && (
-                                    <Chip
-                                        size="small"
-                                        icon={<LockIcon sx={{ fontSize: '12px !important' }} />}
-                                        label="قفل (در صورت‌حساب تایید‌شده)"
-                                        sx={{ height: chipH, fontSize: r('0.68rem', '0.65rem'), maxWidth: '100%' }}
-                                    />
-                                )}
-                            </Stack>
+                                    {typeName && <Chip size="small" variant="outlined" label={typeName} />}
+                                    {t.isOverdue && <Chip size="small" color="error" variant="outlined" label="دیرکرد" />}
+                                    {locked && <Chip size="small" icon={<LockIcon />} label="قفل در صورت‌حساب تأییدشده" sx={{ maxWidth: '100%' }} />}
+                                </Stack>
+                            </Box>
+                        </Stack>
 
-                            <Stack
-                                direction="row"
-                                alignItems="center"
-                                gap={r(1, 1.1)}
-                                flexWrap="wrap"
-                                sx={{
-                                    color: 'text.secondary',
-                                    fontSize: r('0.74rem', '0.7rem'),
-                                    lineHeight: 1.35,
-                                    minWidth: 0,
-                                }}
-                            >
-                                {t.kioskSerial && (
-                                    <Stack direction="row" alignItems="center" gap={0.4}>
-                                        <AtmIcon sx={{ fontSize: iconFs }} color="action" />
-                                        {t.kioskID && accessCheck({ accessInfoId: 110, KindAccessInfo: 'readAccess' })
-                                            ? (
-                                                <Button
-                                                    size="small"
-                                                    sx={{ p: 0, minWidth: 0, fontSize: 'inherit', lineHeight: 1.2 }}
-                                                    onClick={() => navigate({ to: `/kioskDetail/${t.kioskID}` })}
-                                                    dir="ltr"
-                                                >
-                                                    {t.kioskSerial}
-                                                </Button>
-                                            )
-                                            : <span dir="ltr">{t.kioskSerial}</span>}
-                                    </Stack>
-                                )}
-                                {t.customerName && (
-                                    <Stack direction="row" alignItems="center" gap={0.4}>
-                                        <BusinessIcon sx={{ fontSize: iconFs }} color="action" />
-                                        <span>{t.customerName}</span>
-                                    </Stack>
-                                )}
-                                {t.assignedToName && (
-                                    <Stack direction="row" alignItems="center" gap={0.4}>
-                                        <EngineeringIcon sx={{ fontSize: iconFs }} color="action" />
-                                        <span>{t.assignedToName}</span>
-                                    </Stack>
-                                )}
-                            </Stack>
+                        <Stack direction="row" useFlexGap flexWrap="wrap" gap={1} role="group" aria-label="اقدامات دستورکار"
+                            sx={{ display: canAssign || statusActions.length || hasMoreActions ? 'flex' : 'none' }}>
+                            {canAssign && (
+                                <Button variant={primaryAssignment ? 'contained' : 'outlined'} disableElevation sx={actionButton}
+                                    startIcon={<PersonAddIcon />} onClick={() => setDialog({ kind: 'assign' })}>
+                                    {assignmentLabel}
+                                </Button>
+                            )}
+                            {primaryTransition && (
+                                <Button variant={primaryAssignment ? 'outlined' : 'contained'} disableElevation sx={actionButton}
+                                    onClick={() => setDialog({ kind: 'state', transition: primaryTransition })}>
+                                    {statusActionLabel(primaryTransition)}
+                                </Button>
+                            )}
+                            {statusActions.filter(tr => tr !== primaryTransition).map(tr => (
+                                <Button key={tr.to} variant="outlined" sx={actionButton}
+                                    onClick={() => setDialog({ kind: 'state', transition: tr })}>
+                                    {statusActionLabel(tr)}
+                                </Button>
+                            ))}
+                            {hasMoreActions && (
+                                <>
+                                    <Button id="work-task-action-button" variant="outlined" sx={actionButton} startIcon={<MoreHorizIcon />}
+                                        aria-haspopup="menu" aria-controls={actionAnchor ? 'work-task-action-menu' : undefined}
+                                        aria-expanded={actionAnchor ? true : undefined}
+                                        onClick={(event) => setActionAnchor(event.currentTarget)}>
+                                        سایر اقدامات
+                                    </Button>
+                                    <Menu anchorEl={actionAnchor} open={Boolean(actionAnchor)} onClose={() => setActionAnchor(null)}
+                                        MenuListProps={{ id: 'work-task-action-menu', 'aria-labelledby': 'work-task-action-button' }}>
+                                        {canConfirmForm && (
+                                            <MenuItem onClick={() => openFromMenu(() => pick('form'))}>
+                                                <ListItemIcon><AssignmentTurnedInIcon fontSize="small" /></ListItemIcon>تأیید دریافت فرم سرویس
+                                            </MenuItem>
+                                        )}
+                                        {canPay && (
+                                            <MenuItem onClick={() => openFromMenu(() => pick('payment'))}>
+                                                <ListItemIcon><PaymentsIcon fontSize="small" /></ListItemIcon>ثبت پرداخت
+                                            </MenuItem>
+                                        )}
+                                        {canCorrectDates && (
+                                            <MenuItem onClick={() => openFromMenu(() => pick('dates'))}>
+                                                <ListItemIcon><EditCalendarIcon fontSize="small" /></ListItemIcon>تصحیح تاریخ‌ها
+                                            </MenuItem>
+                                        )}
+                                    </Menu>
+                                </>
+                            )}
+                        </Stack>
+                    </Stack>
+
+                    <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', md: `repeat(${contractorName ? 5 : 4}, minmax(0, 1fr))` },
+                        gap: { xs: 1.25, md: 2 }, px: { xs: 1.5, md: 2 }, pb: 1.5 }}>
+                        <WorkTaskField label="کیوسک">
+                            {t.kioskSerial && (t.kioskID && accessCheck({ accessInfoId: 110, KindAccessInfo: 'readAccess' })
+                                ? <MuiLink component={Link} to={`/kioskDetail/${t.kioskID}`}>
+                                    <bdi dir="ltr">{t.kioskSerial}</bdi>
+                                </MuiLink>
+                                : <bdi dir="ltr">{t.kioskSerial}</bdi>)}
+                        </WorkTaskField>
+                        <WorkTaskField label="مشتری">{t.customerName || undefined}</WorkTaskField>
+                        <WorkTaskField label="مسئول انجام">{t.assignedToName || 'بدون مسئول'}</WorkTaskField>
+                        {contractorName && <WorkTaskField label="پیمانکار">{contractorName}</WorkTaskField>}
+                        <Box sx={{ gridColumn: { xs: contractorName ? '1 / -1' : 'auto', md: 'auto' } }}>
+                            <WorkTaskField label="مهلت پاسخ">
+                                {t.dueAt && <Typography component="span" variant="inherit" color={t.isOverdue ? 'error.main' : 'inherit'}>
+                                    {dateFn(t.dueAt)}
+                                </Typography>}
+                            </WorkTaskField>
                         </Box>
-                    </Stack>
+                    </Box>
+                </Paper>
 
-                    {/* دکمه‌ها: موبایل = یک ردیف با اسکرول افقی (صفحه را عریض نمی‌کند)، دسکتاپ = wrap و کوچک */}
-                    <Stack
-                        direction="row"
-                        gap={0.6}
-                        alignItems="center"
-                        sx={{
-                            minWidth: 0,
-                            width: r('100%', 'auto'),
-                            maxWidth: '100%',
-                            flexWrap: r('nowrap', 'wrap'),
-                            justifyContent: r('flex-start', 'flex-end'),
-                            overflowX: r('auto', 'visible'),
-                            pb: r(0.4, 0),
-                            scrollbarWidth: 'none',
-                            '&::-webkit-scrollbar': { display: 'none' },
-                            '& .MuiButton-root': {
-                                flexShrink: 0,
-                                whiteSpace: 'nowrap',
-                                fontSize: r('0.74rem', '0.7rem'),
-                                py: r(0.45, 0.3),
-                                px: r(1.1, 0.9),
-                                minHeight: r(30, 26),
-                                borderRadius: 1.5,
-                            },
-                            '& .MuiButton-startIcon': { marginInlineEnd: 0.4, marginInlineStart: -0.2 },
-                            '& .MuiButton-startIcon svg': { fontSize: iconFs },
+                <Paper ref={tabBarRef} variant="outlined" sx={{ position: 'sticky', top: 0, zIndex: 1, borderRadius: '0 0 12px 12px', mb: 2 }}>
+                    <Tabs value={activeTab} variant="fullWidth" aria-label="بخش‌های دستورکار"
+                        onChange={(_, value: TaskTab) => {
+                            const panel = panelRef.current
+                            const tabBar = tabBarRef.current
+                            if (panel && tabBar && panel.getBoundingClientRect().top < tabBar.getBoundingClientRect().bottom) {
+                                panel.scrollIntoView({ block: 'start' })
+                            }
+                            setTab(value)
                         }}
-                    >
-                        {transitions.filter(tr => tr.to !== TASK_STATE.ASSIGNED || (t.state !== TASK_STATE.NEW && taskHasAssignee(t))).map((tr) => (
-                            <Button
-                                key={`${tr.from}-${tr.to}`}
-                                size="small"
-                                variant={tr.to === TASK_STATE.DRAFT ? 'cancel' : 'main'}
-                                onClick={() => setDialog({ kind: 'state', transition: tr })}
-                            >
-                                {tr.label}
-                            </Button>
-                        ))}
-                        {canAssign && (
-                            <Button size="small" startIcon={<PersonAddIcon />} variant="cancel" onClick={() => setDialog({ kind: 'assign' })}>
-                                {taskHasAssignee(t) ? 'ارجاع مجدد' : 'ارجاع'}
-                            </Button>
-                        )}
-                        {canConfirmForm && (
-                            <Button size="small" startIcon={<AssignmentTurnedInIcon />} variant="cancel" onClick={() => pick('form')}>تایید دریافت فرم سرویس</Button>
-                        )}
-                        {canPay && (
-                            <Button size="small" startIcon={<PaymentsIcon />} variant="cancel" onClick={() => pick('payment')}>ثبت پرداخت</Button>
-                        )}
-                        {canCorrectDates && (
-                            <Button size="small" startIcon={<EditCalendarIcon />} variant="cancel" onClick={() => pick('dates')}>تصحیح تاریخ‌ها</Button>
-                        )}
-                    </Stack>
-                </Stack>
-            </Paper>
+                        sx={{ minHeight: 44, '& .MuiTab-root': { minWidth: 0, minHeight: 44, px: { xs: 0.5, sm: 1.5 }, fontWeight: 700,
+                            fontSize: { xs: '0.8rem', sm: '0.875rem' }, textTransform: 'none' },
+                            '& .MuiTab-iconWrapper': { display: { xs: 'none', sm: 'inline' }, fontSize: 20 },
+                            '& .MuiTabs-indicator': { height: 3, borderRadius: '3px 3px 0 0' } }}>
+                        <Tab {...tabAttributes('info')} icon={<AssignmentOutlinedIcon />} iconPosition="start" label="نمای کلی" />
+                        <Tab {...tabAttributes('files')} icon={<AttachFileIcon />} iconPosition="start"
+                            label={attachmentCount ? `پیوست‌ها (${num(attachmentCount)})` : 'پیوست‌ها'} />
+                        <Tab {...tabAttributes('log')} icon={<HistoryIcon />} iconPosition="start" label="تاریخچه" />
+                    </Tabs>
+                </Paper>
 
-            {/* tabs */}
-            <Paper
-                elevation={0}
-                sx={{
-                    mb: r(1, 0.9),
-                    width: '100%',
-                    minWidth: 0,
-                    maxWidth: '100%',
-                    borderRadius: r(2.5, 2),
-                    border: '1px solid',
-                    borderColor: 'divider',
-                    overflow: 'hidden',
-                    flexShrink: 0,
-                    boxSizing: 'border-box',
-                }}
-            >
-                <Tabs
-                    value={tab}
-                    onChange={(_, v) => setTab(v)}
-                    variant="scrollable"
-                    scrollButtons="auto"
-                    allowScrollButtonsMobile
-                    sx={{
-                        minWidth: 0,
-                        maxWidth: '100%',
-                        px: r(0.5, 1),
-                        minHeight: r(36, 32),
-                        '& .MuiTabs-indicator': {
-                            height: 2,
-                            borderTopLeftRadius: 3,
-                            borderTopRightRadius: 3,
-                            backgroundColor: 'primary.main',
-                        },
-                        '& .MuiTab-root': {
-                            textTransform: 'none',
-                            fontWeight: 600,
-                            fontSize: r('0.76rem', '0.72rem'),
-                            minHeight: r(36, 32),
-                            minWidth: r('auto', 76),
-                            px: r(1.25, 1.4),
-                            py: 0.4,
-                            color: 'text.secondary',
-                            '&.Mui-selected': { color: 'primary.main' },
-                        },
-                    }}
-                >
-                    <Tab value="info" label="مشخصات کلی" />
-                    <Tab value="files" label={`پیوست‌ها${(t.attachments ?? []).length > 0 ? ` (${num((t.attachments ?? []).length)})` : ''}`} />
-                    <Tab value="log" label="تاریخچه" />
-                </Tabs>
-            </Paper>
+                <Box ref={panelRef} sx={{ minWidth: 0, scrollMarginTop: '68px' }} key={t.id}>
+                    <Box {...panelAttributes('info', activeTab)}>
+                        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 1.6fr) minmax(280px, 1fr)' },
+                            alignItems: 'start', gap: 2 }}>
+                            <Stack gap={2} sx={{ minWidth: 0 }}>
+                                <WorkTaskDetailsForm {...section} task={t} isCustomer={isCustomer}
+                                    canChangeKiosk={!t.isGeneratedVisit && !t.hasPartActivity && (!t.kioskID || (!closed && t.state !== TASK_STATE.DONE))} />
+                                {!isCustomer && (t.kioskID || t.hasPartActivity || t.replacedDeviceModelIDs?.length > 0) && (
+                                    <WorkTaskPartInventory key={t.kioskID ?? 'no-kiosk'} taskID={t.id}
+                                        kioskID={t.kioskID} kioskSerial={t.kioskSerial} revision={refreshKey}
+                                        partChanges={t.partChanges} legacyModelIDs={t.replacedDeviceModelIDs}
+                                        onSaved={afterAction} snackbarOpen={snackbarOpen} />
+                                )}
+                            </Stack>
+                            <WorkTaskInfoTab task={t} />
+                        </Box>
+                    </Box>
+                    <Paper variant="outlined" {...panelAttributes('files', activeTab)} sx={{ borderRadius: 3, p: { xs: 2, md: 3 } }}>
+                        {activeTab === 'files' && (<Stack gap={2}>
+                            <Typography component="h2" variant="subtitle1" fontWeight={700}>فرم سرویس و پیوست‌ها</Typography>
+                            <WorkTaskAttachmentsTab
+                                task={t}
+                                canAttach={!locked && canPerform(211)}
+                                canConfirmForm={canConfirmForm}
+                                canPrint={accessCheck({ accessInfoId: 115, KindAccessInfo: 'readAccess' })}
+                                refreshKey={refreshKey}
+                                onChanged={afterAction}
+                                snackbarOpen={snackbarOpen}
+                            />
+                        </Stack>)}
+                    </Paper>
+                    <Paper variant="outlined" {...panelAttributes('log', activeTab)} sx={{ borderRadius: 3, p: { xs: 2, md: 3 } }}>
+                        {activeTab === 'log' && (<Stack gap={2}>
+                            <Typography component="h2" variant="subtitle1" fontWeight={700}>تاریخچه دستورکار</Typography>
+                            <WorkTaskLogTab taskID={id} refreshKey={refreshKey} partChanges={t.partChanges} />
+                        </Stack>)}
+                    </Paper>
+                </Box>
+            </Stack>
 
-            {/* tab content: موبایل = با کل صفحه اسکرول می‌شود، دسکتاپ = اسکرول داخلی */}
-            <Paper
-                elevation={0}
-                sx={{
-                    flexGrow: r(0, 1),
-                    flexShrink: r(0, 1),
-                    minHeight: r('auto', 0),
-                    width: '100%',
-                    minWidth: 0,
-                    maxWidth: '100%',
-                    overflowX: 'auto',
-                    overflowY: r('visible', 'auto'),
-                    borderRadius: r(2.5, 2),
-                    border: '1px solid',
-                    borderColor: 'divider',
-                    backgroundColor: 'background.paper',
-                    p: r(1.5, 1.35),
-                    boxShadow: '0px 2px 8px rgba(0,0,0,0.02)',
-                    boxSizing: 'border-box',
-                    fontSize: r('0.82rem', '0.76rem'),
-                    // کوچک‌کردن تایپوگرافی و کنترل‌های داخلی تب‌ها
-                    '& .MuiTypography-body1': { fontSize: r('0.82rem', '0.76rem'), lineHeight: 1.5 },
-                    '& .MuiTypography-body2': { fontSize: r('0.76rem', '0.7rem'), lineHeight: 1.45 },
-                    '& .MuiTypography-subtitle1': { fontSize: r('0.86rem', '0.8rem') },
-                    '& .MuiTypography-subtitle2': { fontSize: r('0.8rem', '0.73rem') },
-                    '& .MuiTypography-h6': { fontSize: r('0.9rem', '0.84rem') },
-                    '& .MuiTableCell-root': {
-                        fontSize: r('0.76rem', '0.7rem'),
-                        py: r(0.9, 0.55),
-                        px: r(1, 0.8),
-                    },
-                    '& .MuiChip-root': {
-                        height: r(22, 20),
-                        fontSize: chipFs,
-                    },
-                    '&::-webkit-scrollbar': { width: '5px', height: '5px' },
-                    '&::-webkit-scrollbar-thumb': { backgroundColor: 'rgba(0,0,0,0.15)', borderRadius: '4px' },
-                }}
-            >
-                {tab === 'info' && (
-                    <Stack gap={1.5} key={t.id}>
-                        <WorkTaskInfoTab task={t} />
-                        <WorkTaskDetailsForm {...section} task={t} isCustomer={isCustomer} canAssign={canAssign}
-                            canChangeKiosk={!t.isGeneratedVisit && !t.hasPartActivity && (!t.kioskID || (!closed && t.state !== TASK_STATE.DONE))} nextStates={nextStates} people={lookups.options}
-                            replaceAction={canReplacePart && (
-                                <Button size="small" startIcon={<SwapHorizIcon />} onClick={() => pick('part')}>تعویض قطعه</Button>
-                            )} />
-                        {!isCustomer && <WorkTaskCostsTab {...section} task={t} />}
-                    </Stack>
-                )}
-                {tab === 'files' && (
-                    <WorkTaskAttachmentsTab
-                        task={t}
-                        canAttach={!locked && canPerform(211)}
-                        canConfirmForm={canConfirmForm}
-                        canPrint={accessCheck({ accessInfoId: 115, KindAccessInfo: 'readAccess' })}
-                        refreshKey={refreshKey}
-                        onChanged={afterAction}
-                        snackbarOpen={snackbarOpen}
-                    />
-                )}
-                {tab === 'log' && <WorkTaskLogTab taskID={id} refreshKey={refreshKey} />}
-            </Paper>
 
             {/* ---------------- dialogs ---------------- */}
             {dialog?.kind === 'assign' && (() => {
@@ -449,7 +354,7 @@ function WorkTaskDetail({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
                 return (
                     <GeneralDialog
                         open="add"
-                        title={`ارجاع دستورکار #${t.id}`}
+                        title={`${assignmentLabel} #${t.id}`}
                         close={close}
                         array={form}
                         createEndpoint="api/WorkTask/AssignWorkTask"
@@ -479,7 +384,7 @@ function WorkTaskDetail({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
                 return (
                     <GeneralDialog
                         open="add"
-                        title={`${tr.label} - دستورکار #${t.id}`}
+                        title={`${statusActionLabel(tr)} - دستورکار #${t.id}`}
                         close={close}
                         array={form}
                         createEndpoint="api/WorkTask/ChangeWorkTaskState"
@@ -544,26 +449,6 @@ function WorkTaskDetail({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
                 />
             )}
 
-            {dialog?.kind === 'part' && !kioskParts.isLoading && !myParts.isLoading && (() => {
-                const form = buildReplacePartForm()
-                return (
-                    <GeneralDialog
-                        open="add"
-                        title={`تعویض قطعه - دستورکار #${t.id}`}
-                        close={close}
-                        array={form}
-                        createEndpoint="api/WorkTask/ReplaceKioskPart"
-                        autoCompleteOption={{
-                            removeKioskPartID: (kioskParts.data?.value ?? []).map((p) => ({ id: p.id, name: `${p.deviceModelName ?? ''}${p.serial ? ` (${p.serial})` : ''}` })),
-                            fitDeviceModelID: (myParts.data?.value ?? []).map((p) => ({ id: p.deviceModelID, name: `${p.deviceModelName ?? ''} — موجودی ${p.quantity}` })),
-                        }}
-                        sendFinalData
-                        apiValueGetter={((d: any) => buildPayload(form, d, { workTaskID: t.id, technicianID: partTechID })) as any}
-                        wrapperFunc={afterAction}
-                        snackbarOpen={snackbarOpen}
-                    />
-                )
-            })()}
         </Box>
     )
 }

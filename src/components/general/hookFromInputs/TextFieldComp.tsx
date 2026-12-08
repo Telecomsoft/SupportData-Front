@@ -2,14 +2,14 @@
 //@ts-nocheck
 
 import StyledTextField from '@components/general/input/StyledTextField'
-import Grid from '@mui/material/Grid2'
+import Grid, { type Grid2Props } from '@mui/material/Grid2'
 import { TextFieldProps } from '@mui/material/TextField'
+import type { Theme } from '@mui/material/styles'
+import type { SystemStyleObject } from '@mui/system'
 import { RegisterOptions } from 'react-hook-form'
 import { formTypes } from '@type/reactHookFormType.ts'
-import { GridSize } from '@mui/material/Grid2/Grid2'
 import {
     ChangeEventHandler,
-    CSSProperties,
     FocusEventHandler,
     FormEventHandler,
     KeyboardEventHandler,
@@ -21,7 +21,10 @@ import {
 
 export type TextFieldCompProps = {
     onKeyDown?: KeyboardEventHandler<HTMLDivElement>
-    textFieldSx?: CSSProperties
+    textFieldSx?: TextFieldProps['sx']
+    textFieldProps?: Pick<TextFieldProps, 'value' | 'size' | 'minRows' | 'inputProps' | 'required' |
+        'name' | 'autoComplete' | 'select' | 'SelectProps'>
+    children?: ReactNode
     value?: string
     onClick?: MouseEventHandler<HTMLDivElement>
     onChange?: ChangeEventHandler<HTMLInputElement | HTMLTextAreaElement>
@@ -41,9 +44,9 @@ export type TextFieldCompProps = {
     disableArrows?: boolean
     helperText?: ReactNode
     placeholder?: string
-    sx?: CSSProperties
+    sx?: SystemStyleObject<Theme>
     validators?: RegisterOptions
-    size?: GridSize
+    size?: Grid2Props['size']
     label?: string
     secondLabel?: ReactNode
     dir?: string
@@ -64,6 +67,8 @@ const mergeRefs =
 const TextFieldComp = ({
     onKeyDown,
     textFieldSx,
+    textFieldProps,
+    children,
     value,
     onClick,
     onChange,
@@ -122,7 +127,7 @@ const TextFieldComp = ({
                     event.preventDefault()
                 }}
                 {...(onKeyDown && { onKeyDown })}
-                {...(textFieldSx && { sx: { ...textFieldSx } })}
+                sx={textFieldSx}
                 {...(onClick && { onClick })}
                 {...(onFocus && { onFocus })}
                 {...(autoFocus && { autoFocus })}
@@ -162,7 +167,10 @@ const TextFieldComp = ({
                         pattern: '[0-9]*',
                     },
                 })}
-            />
+                {...textFieldProps}
+            >
+                {children}
+            </StyledTextField>
         </Grid>
     )
 }

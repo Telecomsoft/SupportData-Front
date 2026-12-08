@@ -17,8 +17,8 @@ import { useGetAuthorizationConfig } from '@hooks/useGetAuthorizationConfig'
 import { useAccessCheck } from '@utility/accessCheck'
 import getEndpoint from '@utility/getEndPoint'
 import { num } from '@components/section/statements/statementFormat'
-import StyledTextField from '@components/general/input/StyledTextField'
-import { StyledAutoComplete } from '@components/general/input/StyledAutoComplete'
+import TextFieldComp from '@components/general/hookFromInputs/TextFieldComp'
+import AutoCompleteComp from '@components/general/hookFromInputs/AutoComplete'
 
 type Opt = { id: number; name: string }
 type Outcome = { id: number; ok: boolean; message?: string }
@@ -158,8 +158,9 @@ const WorkTaskBulkBar = ({ tasks, technicians, contractors, snackbarOpen, onDone
                         <Stack gap={2} sx={{ pt: 1 }}>
                             {tasks.length > assignable.length && <Alert severity="info">{num(tasks.length - assignable.length)} دستورکار بسته یا قفل است و ارجاع نمی‌شود.</Alert>}
                             <WorkTaskAssigneePicker value={assignee} onChange={setAssignee} options={technicians} provinceID={province} />
-                            <StyledAutoComplete options={contractors} value={contractor} getOptionLabel={(o: any) => o.name} isOptionEqualToValue={(a: any, b: any) => a.id === b.id} onChange={(_, v: any) => setContractor(v)} renderInput={(p) => <StyledTextField {...p} label="پیمانکار (خالی = شرکت پیمانکاری خود تکنسین)" />} />
-                            <StyledTextField label="توضیح" value={note} onChange={(e) => setNote(e.target.value)} multiline maxRows={3} />
+                            <AutoCompleteComp label="پیمانکار (خالی = شرکت پیمانکاری خود تکنسین)" options={contractors}
+                                selectedValue={contractor} onSelectionChange={option => setContractor(option)} />
+                            <TextFieldComp label="توضیح" textFieldProps={{ value: note }} onChange={e => setNote(e.target.value)} multiline maxRows={3} />
                         </Stack>
                     </DialogContent>
                     <DialogActions sx={{ px: 3, pb: 2 }}>
@@ -180,8 +181,9 @@ const WorkTaskBulkBar = ({ tasks, technicians, contractors, snackbarOpen, onDone
                             {tasks.length > (dialog.transition as any).tasks.length && (
                                 <Alert severity="info">{num(tasks.length - (dialog.transition as any).tasks.length)} دستورکار انتخاب‌شده در وضعیتی است که این تغییر را ندارد و رد می‌شود.</Alert>
                             )}
-                            <StyledTextField label={dialog.transition.to === TASK_STATE.DRAFT ? 'علت تاخیر' : 'توضیح'}
-                                required={dialog.transition.to === TASK_STATE.DRAFT} value={note} onChange={(e) => setNote(e.target.value)} multiline maxRows={3} />
+                            <TextFieldComp label={dialog.transition.to === TASK_STATE.DRAFT ? 'علت تاخیر' : 'توضیح'}
+                                textFieldProps={{ required: dialog.transition.to === TASK_STATE.DRAFT, value: note }}
+                                onChange={e => setNote(e.target.value)} multiline maxRows={3} />
                         </Stack>
                     </DialogContent>
                     <DialogActions sx={{ px: 3, pb: 2 }}>

@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Stack, ToggleButton, ToggleButtonGroup } from '@mui/material'
-import StyledTextField from '@components/general/input/StyledTextField';
-
-import { StyledAutoComplete } from '@components/general/input/StyledAutoComplete'
-import { sizeConverter } from '@src/utility/sizeConverter'
+import { Box, Stack, ToggleButton, ToggleButtonGroup } from '@mui/material'
+import AutoCompleteComp from '@components/general/hookFromInputs/AutoComplete'
+import StyledTextField from '@components/general/input/StyledTextField'
 
 type Opt = { id: number; name: string }
 
@@ -35,27 +33,26 @@ const KioskFilterBar = ({ value, onChange, customers, cities, models }: Props) =
     }, [branch])
 
     const combo = (label: string, options: Opt[], selected: Opt | null, set: (o: Opt | null) => void) => (
-        <StyledAutoComplete
-            size="small"
-            sx={{ width: sizeConverter(180, 'width'), minWidth: '9rem', maxWidth: '100%' }}
-            options={options}
-            value={selected}
-            getOptionLabel={(o) => (o as Opt).name}
-            isOptionEqualToValue={(a, b) => (a as Opt).id === (b as Opt).id}
-            onChange={(_, o) => set(o as Opt | null)}
-            renderInput={(p) => <StyledTextField {...p} label={label} />}
-        />
+        <Box sx={{ flex: { xs: '1 1 11rem', md: '0 1 14rem' }, minWidth: 0 }}>
+            <AutoCompleteComp label={label} options={options} selectedValue={selected} onSelectionChange={set} />
+        </Box>
     )
 
     return (
-        <Stack direction="row" gap={1} flexWrap="wrap" alignItems="center" sx={{ mb: 1, p: 1, bgcolor: 'background.paper', borderRadius: 2, boxShadow: '0 4px 20px rgba(0,0,0,0.05)' }}>
+        <Stack direction="row" gap={1} useFlexGap flexWrap="wrap" alignItems="flex-end"
+            sx={{ mb: 1, p: 1, bgcolor: 'background.paper', borderRadius: 2, boxShadow: '0 4px 20px rgba(0,0,0,0.05)' }}>
             {combo('مشتری', customers, value.customer, (o) => onChange({ ...value, customer: o }))}
             {combo('شهر', cities, value.city, (o) => onChange({ ...value, city: o }))}
             {combo('مدل', models, value.model, (o) => onChange({ ...value, model: o }))}
-            <StyledTextField size="small" label="کد شعبه" value={branch} onChange={(e) => setBranch(e.target.value)} sx={{ width: sizeConverter(120, 'width'), minWidth: '6rem' }} />
+            <Box sx={{ flex: { xs: '1 1 8rem', md: '0 1 9rem' }, minWidth: 0 }}>
+                <StyledTextField id="kiosk-filter-branch" size="small" label="کد شعبه" value={branch}
+                    onChange={event => setBranch(event.target.value)} />
+            </Box>
             <ToggleButtonGroup
                 size="small"
                 exclusive
+                aria-label="وضعیت کیوسک"
+                sx={{ flexShrink: 0, minHeight: 36 }}
                 value={value.isActive === null ? 'all' : value.isActive ? 'active' : 'inactive'}
                 onChange={(_, v) => v && onChange({ ...value, isActive: v === 'all' ? null : v === 'active' })}
             >
