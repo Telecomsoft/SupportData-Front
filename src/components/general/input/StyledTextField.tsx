@@ -1,22 +1,30 @@
-import TextField from '@mui/material/TextField'
+import TextField, { TextFieldProps } from '@mui/material/TextField'
+import Box from '@mui/material/Box'
 import { alpha, styled } from '@mui/material/styles'
+import { forwardRef, ReactNode } from 'react'
+import FieldLabel from '../hookFromInputs/FieldLabel'
 
-import { sizeConverter } from '@src/utility/sizeConverter'
 
-const StyledTextField = styled(TextField)(({ theme }) => ({
+const BaseTextField = styled(TextField)(({ theme }) => ({
     width: '100%',
     minWidth: 0,
-    '--field-height': `max(2.75rem, ${sizeConverter(44, 'height')}px)`,
-    '&:has(.MuiInputBase-sizeSmall)': { '--field-height': `max(2.25rem, ${sizeConverter(36, 'height')}px)` },
+    margin: 0,
+    '--field-height': 'max(2.75rem, 44px)',
+    '&:has(.MuiInputBase-sizeSmall)': { '--field-height': 'max(2.25rem, 36px)' },
+
     '& .MuiOutlinedInput-root': {
         minHeight: 'var(--field-height)',
-        borderRadius: sizeConverter(10),
+        borderRadius: '10px',
         fontSize: '0.9375rem',
         lineHeight: '1.5rem',
         backgroundColor: theme.palette.background.paper,
+
         '& .MuiOutlinedInput-notchedOutline': {
+            top: 0,
             borderColor: alpha(theme.palette.text.primary, 0.32),
+            borderRadius: 'inherit',
             transition: theme.transitions.create('border-color', { duration: 120 }),
+            '& legend': { display: 'none' },
         },
         '&:hover:not(.Mui-disabled):not(.Mui-error) .MuiOutlinedInput-notchedOutline': {
             borderColor: theme.palette.text.secondary,
@@ -28,9 +36,10 @@ const StyledTextField = styled(TextField)(({ theme }) => ({
         '&.Mui-disabled': { backgroundColor: theme.palette.action.disabledBackground },
         '&.Mui-disabled .MuiOutlinedInput-notchedOutline': { borderColor: theme.palette.divider },
     },
+
     '& .MuiOutlinedInput-input:not(.MuiAutocomplete-input)': {
         paddingBlock: 'calc((var(--field-height) - 1.5rem) / 2)',
-        paddingInline: sizeConverter(14, 'width'),
+        paddingInline: '14px',
         '&:not(textarea)': { height: '1.5rem' },
         '&[type=number]': {
             MozAppearance: 'textfield',
@@ -40,65 +49,38 @@ const StyledTextField = styled(TextField)(({ theme }) => ({
     '& .MuiInputBase-adornedStart .MuiOutlinedInput-input': { paddingInlineStart: 0 },
     '& .MuiInputBase-adornedEnd .MuiOutlinedInput-input': { paddingInlineEnd: 0 },
     '& .MuiInputBase-multiline': {
-        paddingBlock: sizeConverter(10, 'height'),
-        paddingInline: sizeConverter(14, 'width'),
+        paddingBlock: '10px',
+        paddingInline: '14px',
         '& textarea.MuiOutlinedInput-input': { padding: 0 },
     },
-    '& .MuiInputLabel-outlined': {
-        insetInlineStart: sizeConverter(14, 'width'),
-        insetInlineEnd: 'auto',
-        transformOrigin: theme.direction === 'rtl' ? '100% 0' : '0% 0',
-        '&:not(.MuiInputLabel-shrink)': {
-            transform: 'translateY(calc((var(--field-height) - 1.5rem) / 2))',
-            lineHeight: '1.5rem',
-        },
-        '&.MuiInputLabel-shrink': { transform: 'translateY(-50%) scale(0.75)' },
-    },
-    '& .MuiFormHelperText-root': { marginInline: sizeConverter(14, 'width'), marginTop: sizeConverter(4, 'height') },
-
-    //Mobile styles
+    '& .MuiFormHelperText-root': { marginInline: '14px', marginTop: '4px', fontSize: '0.75rem' },
 
     [theme.breakpoints.down('md')]: {
-        margin: theme.spacing(1, 0),
-        padding: theme.spacing(0, 1.25),
-
-        '& .MuiOutlinedInput-input': {
-            padding: '14px 16px',
-            fontSize: '1.05rem',
-        },
-
-        '& label': {
-            fontSize: '.8rem',
-            marginTop: '-12px',
-            marginLeft: '10px',
-        },
-
-        '& .MuiInputLabel-shrink': {
-            transform: 'translate(14px, -6px) scale(0.8)',
-        },
-
-        '& .MuiFormHelperText-root': {
-            fontSize: '0.6rem',
-            marginTop: '4px',
-        },
-
-        '& .MuiOutlinedInput-root': {
-            borderRadius: '12px',
-
-            '& fieldset': {
-                borderWidth: '1.5px',
-            },
-
-            '&.Mui-focused fieldset': {
-                borderWidth: '2px',
-                borderColor: theme.palette.primary.main,
-            },
-
-            '&:hover fieldset': {
-                borderColor: theme.palette.primary.main,
-            },
-        },
+        '& .MuiOutlinedInput-input:not(.MuiAutocomplete-input)': { fontSize: '1rem' },
     },
 }))
+
+type StyledTextFieldProps = Omit<TextFieldProps, 'label'> & {
+    label?: ReactNode
+    secondLabel?: ReactNode
+}
+
+const StyledTextField = forwardRef<HTMLDivElement, StyledTextFieldProps>(
+    ({ label, secondLabel, required, fullWidth = true, ...rest }, ref) => (
+        <Box sx={{ width: fullWidth ? '100%' : 'auto', minWidth: 0 }}>
+            <FieldLabel
+                label={label}
+                secondLabel={secondLabel}
+                required={required}
+                error={rest.error}
+                htmlFor={rest.id}
+            />
+            {/* label عمداً به MUI داده نمی‌شود تا لیبل شناور ساخته نشود */}
+            <BaseTextField {...rest} ref={ref} required={false} fullWidth />
+        </Box>
+    )
+)
+
+StyledTextField.displayName = 'StyledTextField'
 
 export default StyledTextField

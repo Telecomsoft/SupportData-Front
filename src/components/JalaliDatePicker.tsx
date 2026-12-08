@@ -4,10 +4,7 @@ import DatePicker, { DateObject } from 'react-multi-date-picker'
 import persian from 'react-date-object/calendars/persian'
 import persian_fa from 'react-date-object/locales/persian_fa'
 import Grid from '@mui/material/Grid2'
-import { Controller } from 'react-hook-form'
-import { sizeConverter } from '@utility/sizeConverter.ts'
-
-import { Control, FieldValues, Path } from 'react-hook-form'
+import { Controller, Control, FieldValues, Path } from 'react-hook-form'
 
 interface JalaliDatePickerProps<T extends FieldValues = any> {
    value: Path<T>
@@ -15,7 +12,7 @@ interface JalaliDatePickerProps<T extends FieldValues = any> {
    label?: string
    validators?: any
    disabled?: boolean
-   defaultValue?: string | Date | DateObject // ✅ اختیاری
+   defaultValue?: string | Date | DateObject
    size?: number
    plugins?: any
    format?: string
@@ -40,7 +37,7 @@ const JalaliDatePicker: React.FC<JalaliDatePickerProps> = ({
 }) => {
    const normalizeToISO = (val: any) => {
       if (!val) return ''
-      if (typeof val === 'string') return val // فرض کن قبلاً ISO بوده
+      if (typeof val === 'string') return val
       if (val instanceof DateObject) return val.toDate().toISOString()
       if (val instanceof Date) return val.toISOString()
       if (typeof val === 'number') return new Date(val).toISOString()
@@ -48,7 +45,7 @@ const JalaliDatePicker: React.FC<JalaliDatePickerProps> = ({
    }
 
    return (
-      <Grid container size={size} justifyContent={'center'} dir="rtl">
+      <Grid container size={size} justifyContent={'flex-start'} alignItems={'flex-start'} dir="rtl">
          <Controller
             control={control}
             name={value}
@@ -58,38 +55,20 @@ const JalaliDatePicker: React.FC<JalaliDatePickerProps> = ({
                <DatePicker
                   calendar={persian}
                   locale={persian_fa}
-                  // The calendar is drawn in document.body, not inside the dialog: a dialog clips (overflow) and scrolls what is inside it,
-                  // so an inline calendar was cut off at the dialog's edge. In the body it can flip above the field when there is no room below.
                   portal
                   zIndex={1500}
                   calendarPosition="bottom-center"
                   value={value ? new Date(value) : ''}
                   onChange={(date: DateObject | null) => {
                      if (date instanceof DateObject) {
-                        // Convert Jalali → Gregorian local time string
-                        const localDate = date.toDate() // Tehran local
-                        const localISOString =
-                           localDate.getFullYear() +
-                           '-' +
-                           String(localDate.getMonth() + 1).padStart(2, '0') +
-                           '-' +
-                           String(localDate.getDate()).padStart(2, '0') +
-                           'T' +
-                           String(localDate.getHours()).padStart(2, '0') +
-                           ':' +
-                           String(localDate.getMinutes()).padStart(2, '0') +
-                           ':' +
-                           String(localDate.getSeconds()).padStart(2, '0') // ⚙️ no 'Z'
-                        onChange(localISOString) // ✅ treat as local time literal
+                        const d = date.toDate()
+                        const pad = (n: number) => String(n).padStart(2, '0')
+                        onChange(
+                           `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+                        )
                      } else {
                         onChange('')
                      }
-                  }}
-                  style={{
-                     width: sizeConverter(150, 'width'),
-                     height: sizeConverter(30, 'height'),
-                     fontSize: sizeConverter(12),
-                     padding: sizeConverter(8, 'space'),
                   }}
                   containerStyle={{ width: '100%' }}
                   {...(!!format && { format })}
@@ -97,22 +76,9 @@ const JalaliDatePicker: React.FC<JalaliDatePickerProps> = ({
                   render={
                      <StyledTextField
                         disabled={disabled}
-                        label={
-                           validators?.required ? (
-                              <span>
-                                 {label} <span style={{ color: 'red', marginLeft: sizeConverter(20, 'spaceX') }}>*</span>
-                              </span>
-                           ) : (
-                              label
-                           )
-                        }
+                        label={label}
+                        required={!!validators?.required}
                         inputRef={ref}
-                        // error={!!errors}
-                        // helperText={errors?.message}
-                        InputLabelProps={{
-                           shrink: !!value,
-                        }}
-                        sx={{ width: '100%' }}
                      />
                   }
                />
