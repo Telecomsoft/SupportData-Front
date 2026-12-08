@@ -28,6 +28,8 @@ export type WorkTaskDeskTask = {
     customerName?: string
     branchName?: string
     reportedIssue?: string
+    kioskProvinceID?: number
+    isManuallyAssigned?: boolean
     assignedToID?: number
     assignedToName?: string
     contractorName?: string

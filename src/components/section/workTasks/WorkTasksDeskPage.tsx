@@ -16,6 +16,8 @@ import WorkTaskBulkBar from '@components/section/workTasks/WorkTaskBulkBar'
 import WorkTaskDeskRow, { type WorkTaskDeskTask } from '@components/section/workTasks/WorkTaskDeskRow'
 import { BranchKiosksContext } from '@components/section/workTasks/KioskSearchField'
 import GeneralDialog from '@components/general/GeneralDialog'
+import { assigneePayload, type TaskAssignee } from '@src/data/type/workTaskAssignment'
+import { canAssignWorkTask, useWorkTaskTransitions } from '@hooks/useWorkTaskTransitions'
 import { useWorkTaskLookups } from '@hooks/useWorkTaskLookups'
 import { useWorkTaskPdf } from '@hooks/useWorkTaskPdf'
 import { usePostQuery } from '@hooks/usePostQuery'
@@ -157,6 +159,7 @@ export default function WorkTasksDeskPage({
     const { canPerform } = useAccessCheck()
     const { isMobile } = useDevice()
     const lookups = useWorkTaskLookups()
+    const stateRules = useWorkTaskTransitions()
     const { print: printTask, printingID, printMany, printingMany } = useWorkTaskPdf(snackbarOpen)
     const [selectedIDs, setSelectedIDs] = useState<number[]>([])
     const [showDrafts, setShowDrafts] = useState(false)
@@ -197,8 +200,8 @@ export default function WorkTasksDeskPage({
     const canSeeBankDesk = canPerform(201) && canPerform(111) && !isCustomer && !isContractor
     const canPrint = canPerform(115)
     const createForm = useMemo(
-        () => buildWorkTaskCreateForm({ isMobile, isCustomer: false, canAssign: canPerform(203), isBankRequest: true }),
-        [isMobile, canPerform],
+        () => buildWorkTaskCreateForm({ isMobile, isCustomer: false, canAssign: canAssignWorkTask(TASK_STATE.NEW, stateRules, canPerform), isBankRequest: true }),
+        [isMobile, canPerform, stateRules],
     )
     const items = useMemo(() => tasks.data?.value?.items ?? [], [tasks.data?.value?.items])
     const total = tasks.data?.value?.total ?? 0
@@ -633,7 +636,7 @@ export default function WorkTasksDeskPage({
                                 workTaskType: TASK_TYPES,
                                 errorIDs: (catalog.data?.value?.errors ?? []).map(e => ({ id: e.id, name: `${e.code} — ${e.title ?? ''}` })),
                                 customerID: lookups.options.customerID,
-                                assignedToID: lookups.options.assignedToID,
+                                assignment: lookups.options.assignedToID,
                             }}
                             addDefaultValue={{
                                 ...(draft.kiosks?.length === 1 ? { kiosk: draft.kiosks[0] } : {}),
@@ -651,7 +654,8 @@ export default function WorkTasksDeskPage({
                                     payload.kioskID = kiosk.id
                                 }
                                 if (!payload.reportedAt) delete payload.reportedAt
-                                return payload
+                                const { assignment, ...fields } = payload
+                                return { ...fields, ...assigneePayload(assignment as TaskAssignee) }
                             }}
                             wrapperFunc={(created) => {
                                 setAdding(false)

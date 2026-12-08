@@ -2,7 +2,7 @@ import { useGetData } from '@hooks/useGetData'
 import { useUserScope } from '@hooks/useUserScope'
 
 type Named = { id: number; name: string }
-type Person = { id: number; firstName: string; lastName: string; personnelType: number; contractorID?: number | null; companyName?: string | null }
+type Person = { id: number; firstName: string; lastName: string; personnelType: number; contractorID?: number | null; companyName?: string | null; provinceID?: number | null }
 type WorkItem = { id: number; name: string }
 
 const CONTRACTOR = 4
@@ -28,7 +28,7 @@ export const useWorkTaskLookups = () => {
         options: {
             customerID: customers.data?.value ?? [],
             cityID: cities.data?.value ?? [],
-            assignedToID: people.map((p) => ({ id: p.id, name: label(p) })),
+            assignedToID: people.map((p) => ({ id: p.id, name: label(p), provinceID: p.provinceID })),
             contractorID: people.filter((p) => p.personnelType === CONTRACTOR).map((p) => ({ id: p.id, name: label(p) })),
             workItemIDs: (workItems.data?.value ?? []).map((w) => ({ id: w.id, name: w.name })),
         },

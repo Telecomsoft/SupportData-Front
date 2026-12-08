@@ -5,6 +5,7 @@ import SectionTitle from '@components/general/hookFromInputs/SectionTitle'
 import JalaliDatePicker from '@components/JalaliDatePicker'
 import KioskSearchField from '@components/section/workTasks/KioskSearchField'
 import { REQUIRED_VALIDATOR } from '@src/data/validators/validators'
+import WorkTaskAssigneeField from '@components/section/workTasks/WorkTaskAssigneePicker'
 import { TASK_STATE } from '@src/data/type/lookups'
 
 type Opts = { isMobile: boolean; isCustomer?: boolean; canAssign?: boolean; isBankRequest?: boolean }
@@ -28,7 +29,8 @@ export const buildWorkTaskCreateForm = ({ isMobile, isCustomer, canAssign, isBan
         ]),
         { label: 'شرح گزارش', value: 'reportedIssue', kind: 'textField', multiline: true, maxRows: 4, size: 12, component: TextFieldComp, validators: isCustomer ? REQUIRED_VALIDATOR : undefined },
         ...(canAssign && !isCustomer
-            ? [{ label: 'ارجاع به (در وضعیت جدید؛ خالی = تکنسین پیش‌فرض کیوسک)', value: 'assignedToID', kind: 'combo', type: 'choice', size: 12, component: AutoCompleteComp } as DialogArrayType]
+            ? [{ value: 'assignment', kind: 'custom', size: 12, component: WorkTaskAssigneeField,
+                helperText: 'خالی = تکنسین پیش‌فرض کیوسک', assignmentRequired: false } as DialogArrayType]
             : []),
         { label: 'توضیحات', value: 'description', kind: 'textField', multiline: true, maxRows: 2, size: 12, component: TextFieldComp },
     ]
@@ -36,7 +38,7 @@ export const buildWorkTaskCreateForm = ({ isMobile, isCustomer, canAssign, isBan
 
 /** POST api/WorkTask/AssignWorkTask */
 export const buildAssignForm = (): DialogArrayType[] => [
-    { label: 'ارجاع به', value: 'assignedToID', kind: 'combo', type: 'choice', size: 12, component: AutoCompleteComp, validators: { ...REQUIRED_VALIDATOR } },
+    { value: 'assignment', kind: 'custom', size: 12, component: WorkTaskAssigneeField, assignmentRequired: true },
     { label: 'پیمانکار (خالی = شرکت پیمانکاری خود تکنسین)', value: 'contractorID', kind: 'combo', type: 'choice', size: 12, component: AutoCompleteComp },
     { label: 'توضیح', value: 'note', kind: 'textField', multiline: true, maxRows: 3, size: 12, component: TextFieldComp },
 ]

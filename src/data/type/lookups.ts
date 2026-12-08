@@ -85,19 +85,6 @@ export const TASK_STATE_COLOR: Record<number, ChipColor> = {
     [TASK_STATE.DONE]: 'secondary', [TASK_STATE.FINISHED]: 'success',
 }
 
-export const TASK_TRANSITIONS: { from: number; to: number; permission: number; label: string; confirm: string }[] = [
-    { from: TASK_STATE.DRAFT, to: TASK_STATE.NEW, permission: 0, label: 'ثبت دستورکار', confirm: 'پیش نویس ثبت شود؟' },
-    { from: TASK_STATE.NEW, to: TASK_STATE.ASSIGNED, permission: 203, label: 'ارجاع', confirm: 'دستورکار ارجاع شود؟' },
-    { from: TASK_STATE.NEW, to: TASK_STATE.DRAFT, permission: 204, label: 'بازگشت به پیش نویس', confirm: 'دستورکار به پیش نویس برگردد؟' },
-    { from: TASK_STATE.NEW, to: TASK_STATE.DONE, permission: 205, label: 'انجام شده', confirm: 'انجام کار ثبت شود؟' },
-    { from: TASK_STATE.ASSIGNED, to: TASK_STATE.DRAFT, permission: 204, label: 'بازگشت به پیش نویس', confirm: 'دستورکار به پیش نویس برگردد؟' },
-    { from: TASK_STATE.ASSIGNED, to: TASK_STATE.DONE, permission: 205, label: 'انجام شده', confirm: 'انجام کار ثبت شود؟' },
-    { from: TASK_STATE.DONE, to: TASK_STATE.FINISHED, permission: 206, label: 'اتمام', confirm: 'دستورکار نهایی شود؟' },
-    { from: TASK_STATE.DONE, to: TASK_STATE.NEW, permission: 206, label: 'بازگشت به جدید', confirm: 'دستورکار برای اصلاح به وضعیت جدید برگردد؟' },
-    { from: TASK_STATE.DONE, to: TASK_STATE.ASSIGNED, permission: 206, label: 'بازگشت برای اصلاح', confirm: 'دستورکار به مسئول فعلی برگردد؟' },
-    { from: TASK_STATE.FINISHED, to: TASK_STATE.DONE, permission: 206, label: 'بازگشایی', confirm: 'دستورکار بازگشایی شود؟' },
-]
-
 // ─── Repairs (SDConstants._REPAIRSTATE_*) ───────────────────────────────────────────────────────
 export const REPAIR_STATE = { RECEIVED: 1, ASSIGNED: 2, IN_REPAIR: 3, REPAIRED: 8, NOT_REPAIRABLE: 9, RETURNED: 10 } as const
 

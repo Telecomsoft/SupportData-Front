@@ -27,7 +27,9 @@ import WorkTaskDetailsForm from '@components/section/workTasks/WorkTaskDetailsFo
 import {
     buildAssignForm, buildChangeStateForm, buildCorrectDatesForm, buildPaymentForm, buildReplacePartForm,
 } from '@src/data/dialogArrays/workTaskForm'
-import { isTaskAssignable, isTaskClosed, TASK_STATE, TASK_TRANSITIONS } from '@src/data/type/lookups'
+import { isTaskClosed, TASK_STATE } from '@src/data/type/lookups'
+import { canAssignWorkTask, useWorkTaskTransitions, type TaskTransition } from '@hooks/useWorkTaskTransitions'
+import { assigneePayload, taskHasAssignee, type TaskAssignee } from '@src/data/type/workTaskAssignment'
 import { useWorkTaskLookups } from '@hooks/useWorkTaskLookups'
 import { useGetData } from '@hooks/useGetData'
 import { usePutData } from '@hooks/usePutData'
@@ -51,7 +53,7 @@ const BOTTOM_NAV_GAP = 16
 
 type Dialog =
     | { kind: 'assign' | 'dates' | 'payment' | 'form' | 'part' }
-    | { kind: 'state'; transition: (typeof TASK_TRANSITIONS)[number] }
+    | { kind: 'state'; transition: TaskTransition }
     | null
 
 function WorkTaskDetail({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
@@ -62,6 +64,7 @@ function WorkTaskDetail({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
     const { accessCheck, canPerform } = useAccessCheck()
     const { isCustomer, isFieldTechnician, personnelID } = useUserScope()
     const lookups = useWorkTaskLookups()
+    const stateRules = useWorkTaskTransitions()
 
     // انتخاب مقدار: موبایل / دسکتاپ (به‌جای breakpoint، با همان isMobile که BottomNav استفاده می‌کند)
     const r = (m: any, d: any) => (isMobile ? m : d)
@@ -103,16 +106,16 @@ function WorkTaskDetail({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
     const closed = isTaskClosed(t.state)
     const staff = !isCustomer && !locked
     const canEdit = staff && canPerform(202) && (!closed || canPerform(207))
-    const canAssign = staff && canPerform(203) && isTaskAssignable(t.state)
+    const canAssign = staff && canAssignWorkTask(t.state, stateRules, canPerform)
     const transitions = staff && hasWrite
-        ? TASK_TRANSITIONS.filter((x) => x.from === t.state && (x.permission === 0 || canPerform(x.permission)))
+        ? stateRules.filter((x) => x.from === t.state && (x.permission === 0 || canPerform(x.permission)))
         : []
     const canCorrectDates = staff && canPerform(210)
     const canConfirmForm = staff && canPerform(208) && !t.serviceFormReceived
     const canPay = staff && hasWrite && t.state !== TASK_STATE.DRAFT
     const canReplacePart = staff && hasWrite && !!t.kioskID && t.state !== TASK_STATE.DRAFT && (!closed || canPerform(207))
 
-    const nextStates = transitions.filter(tr => tr.to !== TASK_STATE.ASSIGNED || canAssign || t.assignedToID).map(tr => tr.to)
+    const nextStates = transitions.filter(tr => tr.to !== TASK_STATE.ASSIGNED || canAssign || taskHasAssignee(t)).map(tr => tr.to)
     const section = { canEdit, onSaved: afterAction, snackbarOpen }
     const close = () => setDialog(null)
     const pick = (k: 'dates' | 'payment' | 'form' | 'part') => {
@@ -296,7 +299,7 @@ function WorkTaskDetail({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
                             '& .MuiButton-startIcon svg': { fontSize: iconFs },
                         }}
                     >
-                        {transitions.filter(tr => tr.to !== TASK_STATE.ASSIGNED || (t.state === TASK_STATE.DONE && t.assignedToID)).map((tr) => (
+                        {transitions.filter(tr => tr.to !== TASK_STATE.ASSIGNED || (t.state !== TASK_STATE.NEW && taskHasAssignee(t))).map((tr) => (
                             <Button
                                 key={`${tr.from}-${tr.to}`}
                                 size="small"
@@ -308,7 +311,7 @@ function WorkTaskDetail({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
                         ))}
                         {canAssign && (
                             <Button size="small" startIcon={<PersonAddIcon />} variant="cancel" onClick={() => setDialog({ kind: 'assign' })}>
-                                {t.assignedToID ? 'ارجاع مجدد' : 'ارجاع'}
+                                {taskHasAssignee(t) ? 'ارجاع مجدد' : 'ارجاع'}
                             </Button>
                         )}
                         {canConfirmForm && (
@@ -419,7 +422,7 @@ function WorkTaskDetail({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
                     <Stack gap={1.5} key={t.id}>
                         <WorkTaskInfoTab task={t} />
                         <WorkTaskDetailsForm {...section} task={t} isCustomer={isCustomer} canAssign={canAssign}
-                            canChangeKiosk={!t.hasPartActivity && (!t.kioskID || (!closed && t.state !== TASK_STATE.DONE))} nextStates={nextStates} people={lookups.options}
+                            canChangeKiosk={!t.isGeneratedVisit && !t.hasPartActivity && (!t.kioskID || (!closed && t.state !== TASK_STATE.DONE))} nextStates={nextStates} people={lookups.options}
                             replaceAction={canReplacePart && (
                                 <Button size="small" startIcon={<SwapHorizIcon />} onClick={() => pick('part')}>تعویض قطعه</Button>
                             )} />
@@ -450,13 +453,20 @@ function WorkTaskDetail({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
                         close={close}
                         array={form}
                         createEndpoint="api/WorkTask/AssignWorkTask"
-                        autoCompleteOption={{ assignedToID: lookups.options.assignedToID, contractorID: lookups.options.contractorID }}
+                        autoCompleteOption={{ assignment: lookups.options.assignedToID, contractorID: lookups.options.contractorID }}
+                        conditionValue={{ provinceID: t.kioskProvinceID }}
                         addDefaultValue={{
-                            assignedToID: lookups.options.assignedToID.find((o) => o.id === t.assignedToID),
+                            assignment: t.manualAssignee
+                                ? { mode: 'manual', contact: t.manualAssignee }
+                                : { mode: 'directory', person: lookups.options.assignedToID.find(o => o.id === t.assignedToID) ??
+                                    (t.assignedToID ? { id: t.assignedToID, name: t.assignedToName ?? `#${t.assignedToID}` } : null) },
                             contractorID: lookups.options.contractorID.find((o) => o.id === t.contractorID),
                         }}
                         sendFinalData
-                        apiValueGetter={((d: any) => buildPayload(form, d, { workTaskID: t.id })) as any}
+                        apiValueGetter={data => {
+                            const { assignment, ...payload } = buildPayload(form, data, { workTaskID: t.id })
+                            return { ...payload, ...assigneePayload(assignment as TaskAssignee) }
+                        }}
                         wrapperFunc={afterAction}
                         snackbarOpen={snackbarOpen}
                     />

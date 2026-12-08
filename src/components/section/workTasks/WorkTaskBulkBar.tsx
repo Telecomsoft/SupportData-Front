@@ -9,7 +9,10 @@ import ClearIcon from '@mui/icons-material/Clear'
 import PrintIcon from '@mui/icons-material/Print'
 import { SNACKBAR_SEVERITIES } from '@components/hoc/withSnackbar'
 import { snackbarOpenType } from '@type/snackbarOpen'
-import { isTaskAssignable, TASK_STATE, TASK_TRANSITIONS } from '@src/data/type/lookups'
+import { TASK_STATE } from '@src/data/type/lookups'
+import { canAssignWorkTask, useWorkTaskTransitions } from '@hooks/useWorkTaskTransitions'
+import { assigneeError, assigneePayload, emptyAssignee, taskHasAssignee, type TaskAssignee, type TechnicianOption } from '@src/data/type/workTaskAssignment'
+import { WorkTaskAssigneePicker } from './WorkTaskAssigneePicker'
 import { useGetAuthorizationConfig } from '@hooks/useGetAuthorizationConfig'
 import { useAccessCheck } from '@utility/accessCheck'
 import getEndpoint from '@utility/getEndPoint'
@@ -24,7 +27,7 @@ type Dialog_ = { kind: 'assign' } | { kind: 'state'; transition: { to: number; l
 type Props = {
     /** the selected rows (from the list: they hold state, isLocked, serviceFormReceived...) */
     tasks: any[]
-    technicians: Opt[]
+    technicians: TechnicianOption[]
     contractors: Opt[]
     snackbarOpen: snackbarOpenType
     /** called after the actions ran: refresh the list */
@@ -46,9 +49,10 @@ const MAX_PRINT = 100   // the server's limit for one merged PDF
 const WorkTaskBulkBar = ({ tasks, technicians, contractors, snackbarOpen, onDone, clearSelection, onPrint, printing }: Props) => {
     const { canPerform } = useAccessCheck()
     const authConfig = useGetAuthorizationConfig()
+    const stateRules = useWorkTaskTransitions()
     const [menu, setMenu] = useState<HTMLElement | null>(null)
     const [dialog, setDialog] = useState<Dialog_>(null)
-    const [assignee, setAssignee] = useState<Opt | null>(null)
+    const [assignee, setAssignee] = useState<TaskAssignee>(emptyAssignee)
     const [contractor, setContractor] = useState<Opt | null>(null)
     const [note, setNote] = useState('')
     const [running, setRunning] = useState<{ done: number; total: number } | null>(null)
@@ -57,14 +61,16 @@ const WorkTaskBulkBar = ({ tasks, technicians, contractors, snackbarOpen, onDone
     const open = tasks.filter((t) => !t.isLocked)
 
     // which tasks each action fits
-    const assignable = open.filter((t) => isTaskAssignable(t.state))
+    const assignable = open.filter(t => canAssignWorkTask(t.state, stateRules, canPerform))
+    const firstProvince = assignable[0]?.kioskProvinceID
+    const province = assignable.every(t => t.kioskProvinceID === firstProvince) ? firstProvince : null
     const formPending = open.filter((t) => !t.serviceFormReceived)
     const stateTargets = useMemo(() => {
         const targets = new Map<number, { to: number; label: string; confirm: string; tasks: any[] }>()
-        TASK_TRANSITIONS.forEach((tr) => {
+        stateRules.forEach((tr) => {
             if (tr.permission !== 0 && !canPerform(tr.permission)) return
             if (tr.from === TASK_STATE.NEW && tr.to === TASK_STATE.ASSIGNED) return
-            const fits = open.filter(t => t.state === tr.from && (tr.to !== TASK_STATE.ASSIGNED || t.assignedToID))
+            const fits = open.filter(t => t.state === tr.from && (tr.to !== TASK_STATE.ASSIGNED || taskHasAssignee(t)))
             if (fits.length === 0) return
             const key = tr.to
             const prev = targets.get(key)
@@ -72,12 +78,12 @@ const WorkTaskBulkBar = ({ tasks, technicians, contractors, snackbarOpen, onDone
         })
         return [...targets.values()]
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [tasks])
+    }, [tasks, stateRules])
 
     const canAssign = canPerform(203) && assignable.length > 0
     const canConfirm = canPerform(208) && formPending.length > 0
 
-    const close = () => { setDialog(null); setAssignee(null); setContractor(null); setNote('') }
+    const close = () => { setDialog(null); setAssignee(emptyAssignee); setContractor(null); setNote('') }
 
     // one request per task, in order; the server's answer (HTTP 200 + error != 0 when it refuses) decides success
     const run = async (title: string, targets: any[], call: (id: number) => Promise<any>) => {
@@ -104,7 +110,7 @@ const WorkTaskBulkBar = ({ tasks, technicians, contractors, snackbarOpen, onDone
     const put = (path: string) => axios.put(getEndpoint() + path, undefined, authConfig).then((r) => r.data)
 
     const doAssign = () =>
-        assignee && run('ارجاع', assignable, (id) => post('api/WorkTask/AssignWorkTask', { workTaskID: id, assignedToID: assignee.id, contractorID: contractor?.id ?? null, note: note || null }))
+        !assigneeError(assignee, true) && run('ارجاع', assignable, (id) => post('api/WorkTask/AssignWorkTask', { workTaskID: id, ...assigneePayload(assignee), contractorID: contractor?.id ?? null, note: note || null }))
     const doState = (tr: { to: number; label: string; tasks: any[] }) =>
         run(tr.label, tr.tasks, (id) => post('api/WorkTask/ChangeWorkTaskState', { workTaskID: id, newState: tr.to, note: tr.to === TASK_STATE.DRAFT ? null : note || null, delayReason: tr.to === TASK_STATE.DRAFT ? note.trim() : null }))
     const doForm = () => run('تایید دریافت فرم سرویس', formPending, (id) => put(`api/WorkTask/ConfirmServiceForm/${id}`))
@@ -151,14 +157,14 @@ const WorkTaskBulkBar = ({ tasks, technicians, contractors, snackbarOpen, onDone
                     <DialogContent>
                         <Stack gap={2} sx={{ pt: 1 }}>
                             {tasks.length > assignable.length && <Alert severity="info">{num(tasks.length - assignable.length)} دستورکار بسته یا قفل است و ارجاع نمی‌شود.</Alert>}
-                            <StyledAutoComplete options={technicians} value={assignee} getOptionLabel={(o: any) => o.name} isOptionEqualToValue={(a: any, b: any) => a.id === b.id} onChange={(_, v: any) => setAssignee(v)} renderInput={(p) => <StyledTextField {...p} label="ارجاع به" />} />
+                            <WorkTaskAssigneePicker value={assignee} onChange={setAssignee} options={technicians} provinceID={province} />
                             <StyledAutoComplete options={contractors} value={contractor} getOptionLabel={(o: any) => o.name} isOptionEqualToValue={(a: any, b: any) => a.id === b.id} onChange={(_, v: any) => setContractor(v)} renderInput={(p) => <StyledTextField {...p} label="پیمانکار (خالی = شرکت پیمانکاری خود تکنسین)" />} />
                             <StyledTextField label="توضیح" value={note} onChange={(e) => setNote(e.target.value)} multiline maxRows={3} />
                         </Stack>
                     </DialogContent>
                     <DialogActions sx={{ px: 3, pb: 2 }}>
                         <Button variant="cancel" onClick={close}>انصراف</Button>
-                        <Button variant="main" disabled={!assignee} onClick={doAssign}>ارجاع</Button>
+                        <Button variant="main" disabled={Boolean(assigneeError(assignee, true))} onClick={doAssign}>ارجاع</Button>
                     </DialogActions>
                 </Dialog>
             )}

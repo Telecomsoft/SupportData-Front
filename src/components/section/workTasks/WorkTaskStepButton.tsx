@@ -8,7 +8,8 @@ import CloseIcon from '@mui/icons-material/Close'
 import TaskAltIcon from '@mui/icons-material/TaskAlt'
 import { SNACKBAR_SEVERITIES } from '@components/hoc/withSnackbar'
 import { snackbarOpenType } from '@type/snackbarOpen'
-import { TASK_STATE, TASK_TRANSITIONS } from '@src/data/type/lookups'
+import { TASK_STATE } from '@src/data/type/lookups'
+import { useWorkTaskTransitions } from '@hooks/useWorkTaskTransitions'
 import { useGetAuthorizationConfig } from '@hooks/useGetAuthorizationConfig'
 import { useAccessCheck } from '@utility/accessCheck'
 import { useDevice } from '@hooks/useDevice'
@@ -24,10 +25,11 @@ const NEXT_STEP: Record<number, { to: number; color: 'primary' | 'success' }> = 
 /** The transition this user may take next on a task row (or undefined). The server checks the same rules again. */
 export const useNextStep = () => {
     const { canPerform, accessCheck } = useAccessCheck()
+    const stateRules = useWorkTaskTransitions()
     return (task: any) => {
         const next = NEXT_STEP[task?.state]
         if (!next || task.isLocked || !accessCheck({ accessInfoId: 111, KindAccessInfo: 'writeAccess' })) return undefined
-        const tr = TASK_TRANSITIONS.find((x) => x.from === task.state && x.to === next.to)
+        const tr = stateRules.find((x) => x.from === task.state && x.to === next.to)
         if (!tr || (tr.permission !== 0 && !canPerform(tr.permission))) return undefined
         return { ...tr, color: next.color }
     }

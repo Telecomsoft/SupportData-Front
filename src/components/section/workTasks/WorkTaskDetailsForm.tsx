@@ -1,7 +1,9 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Alert, Autocomplete, Box, Chip, Divider, Stack, TextField, Typography } from '@mui/material'
 import Grid from '@mui/material/Grid2'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
+import { WorkTaskAssigneePicker } from './WorkTaskAssigneePicker'
+import { assigneeError, assigneePayload, emptyAssignee, type ManualAssignee, type TaskAssignee, type TechnicianOption } from '@src/data/type/workTaskAssignment'
 import KioskSearchField, { type KioskSearchItem } from './KioskSearchField'
 import { WorkTaskField, WorkTaskSaveActions, WorkTaskSection, useSaveWorkTaskSection, workTaskGrid, type SectionProps } from './WorkTaskSection'
 import { useGetData } from '@hooks/useGetData'
@@ -13,19 +15,20 @@ type PartChange = { id: number; deviceModelID: number; name?: string; serial?: s
 
 type Task = {
     id: number; updatedAt?: string; kioskID?: number; kioskSerial?: string; workTaskType: number; state: number;
+    kioskProvinceID?: number; isGeneratedVisit?: boolean; manualAssignee?: ManualAssignee; isManuallyAssigned?: boolean
     assignedToID?: number; assignedToName?: string; contractorID?: number; contractorName?: string; workMode?: number
     errorIDs?: number[]; errors?: CatalogError[]; replacedDeviceModelIDs?: number[]; partChanges?: PartChange[]
     reportedIssue?: string; diagnosisNote?: string; workDoneNote?: string; delayReason?: string; description?: string
 }
 type FormData = {
     kiosk: KioskSearchItem | null; workTaskType: number; state: number
-    assignedToID: number | null; contractorID: number | null; workMode: number | null
+    contractorID: number | null; workMode: number | null
     errorIDs: number[]; replacedDeviceModelIDs: number[]
     reportedIssue: string; diagnosisNote: string; workDoneNote: string; delayReason: string; description: string
 }
 type Props = SectionProps & {
     task: Task; isCustomer: boolean; canAssign: boolean; canChangeKiosk: boolean; nextStates: number[]
-    people: { assignedToID: Option[]; contractorID: Option[] }; replaceAction?: ReactNode
+    people: { assignedToID: TechnicianOption[]; contractorID: Option[] }; replaceAction?: ReactNode
 }
 
 const errorLabel = (e: CatalogError) => [e.code, e.title].filter(Boolean).join(' — ')
@@ -41,25 +44,34 @@ const DetailsEditor = ({ task, canAssign, canChangeKiosk, nextStates, people, er
     Props & { errors: Option[]; parts: Option[]; close: () => void }) => {
     const [updatedAt] = useState(task.updatedAt)
     const [values, setValues] = useState<Omit<FormData, 'kiosk'>>(() => ({
-        workTaskType: task.workTaskType, state: task.state, assignedToID: task.assignedToID ?? null,
+        workTaskType: task.workTaskType, state: task.state,
         contractorID: task.contractorID ?? null, workMode: task.workMode ?? null, errorIDs: task.errorIDs ?? [],
         replacedDeviceModelIDs: task.replacedDeviceModelIDs ?? [], reportedIssue: task.reportedIssue ?? '',
         diagnosisNote: task.diagnosisNote ?? '', workDoneNote: task.workDoneNote ?? '', delayReason: task.delayReason ?? '', description: task.description ?? '',
     }))
-    const { control, getValues } = useForm<Pick<FormData, 'kiosk'>>({
-        defaultValues: { kiosk: task.kioskID ? { id: task.kioskID, serial: task.kioskSerial ?? '' } : null },
+    const [assignee, setAssignee] = useState<TaskAssignee>(() => {
+        if (task.manualAssignee) return { mode: 'manual', contact: task.manualAssignee }
+        if (!task.assignedToID) return emptyAssignee
+        return { mode: 'directory', person: people.assignedToID.find(o => o.id === task.assignedToID) ??
+            { id: task.assignedToID, name: task.assignedToName ?? `#${task.assignedToID}` } }
     })
+    const { control, getValues } = useForm<Pick<FormData, 'kiosk'>>({
+        defaultValues: { kiosk: task.kioskID ? { id: task.kioskID, serial: task.kioskSerial ?? '', provinceID: task.kioskProvinceID } : null },
+    })
+    const kiosk = useWatch({ control, name: 'kiosk' })
     const { save, busy, error } = useSaveWorkTaskSection('UpdateWorkTaskDetails', section, close)
     const requiresReason = values.state === TASK_STATE.DRAFT && task.state !== TASK_STATE.DRAFT
-    const invalid = (values.state === TASK_STATE.ASSIGNED && values.assignedToID == null) ||
-        (requiresReason && !values.delayReason.trim())
+    const invalidAssignee = canAssign ? assigneeError(assignee, values.state === TASK_STATE.ASSIGNED) : undefined
+    const invalid = Boolean(invalidAssignee || (requiresReason && !values.delayReason.trim()))
 
     const set = <K extends keyof typeof values>(key: K, value: (typeof values)[K]) =>
         setValues(prev => ({ ...prev, [key]: value }))
 
     const onSubmit = (event: FormEvent) => {
         event.preventDefault()
-        if (!busy && !invalid) void save({ ...values, id: task.id, updatedAt, kioskID: getValues('kiosk')?.id ?? null })
+        if (busy || invalid) return
+        const assignment = canAssign ? assigneePayload(assignee) : { assignedToID: task.assignedToID ?? null }
+        void save({ ...values, ...assignment, id: task.id, updatedAt, kioskID: getValues('kiosk')?.id ?? null })
     }
     const option = (label: string, options: Option[], id: number | null, change: (id: number | null) => void, required = false, disabled = false, fallback?: string) => {
         const selected = chosenOption(options, id, fallback)
@@ -96,15 +108,20 @@ const DetailsEditor = ({ task, canAssign, canChangeKiosk, nextStates, people, er
                     </Grid>
                 ) : <WorkTaskField label="سریال کیوسک">{task.kioskSerial}</WorkTaskField>}
                 <Box sx={workTaskGrid}>
-                    {option('نوع دستورکار', TASK_TYPES, values.workTaskType, id => id != null && set('workTaskType', id), true)}
+                    {option('نوع دستورکار', TASK_TYPES, values.workTaskType, id => id != null && set('workTaskType', id), true, task.isGeneratedVisit)}
                     {option('وضعیت', TASK_STATES.filter(o => o.id === task.state || nextStates.includes(o.id)),
                         values.state, id => id != null && set('state', id), true, nextStates.length === 0)}
                     {option('نحوه انجام کار', WORK_MODES, values.workMode, id => set('workMode', id))}
                     {option('پیمانکار', people.contractorID, values.contractorID, id => set('contractorID', id), false, !canAssign, task.contractorName)}
-                    {option('ارجاع به', people.assignedToID, values.assignedToID, id => {
-                        setValues(prev => ({ ...prev, assignedToID: id, state: id != null && nextStates.includes(TASK_STATE.ASSIGNED) ? TASK_STATE.ASSIGNED : prev.state }))
-                    }, false, !canAssign, task.assignedToName)}
+                    {!canAssign && <WorkTaskField label="ارجاع به">{task.assignedToName}</WorkTaskField>}
                 </Box>
+                {canAssign && <WorkTaskAssigneePicker value={assignee} options={people.assignedToID}
+                    disabled={busy} provinceID={kiosk?.provinceID} error={invalidAssignee}
+                    onChange={choice => {
+                        setAssignee(choice)
+                        if ((choice.mode === 'manual' || choice.person) && nextStates.includes(TASK_STATE.ASSIGNED))
+                            set('state', TASK_STATE.ASSIGNED)
+                    }} />}
                 {multiple('مشکل گزارش شده از فهرست خطاها', errors, 'errorIDs')}
                 {notes('شرح گزارش', 'reportedIssue')}
                 {notes('توضیحات تکمیلی کارشناس', 'diagnosisNote')}
@@ -140,6 +157,12 @@ const WorkTaskDetailsForm = (props: Props) => {
                     <WorkTaskField label="وضعیت">{nameOf(TASK_STATES, task.state) || undefined}</WorkTaskField>
                     <WorkTaskField label="نحوه انجام کار">{nameOf(WORK_MODES, task.workMode) || undefined}</WorkTaskField>
                     <WorkTaskField label="ارجاع به">{task.assignedToName}</WorkTaskField>
+                    {task.manualAssignee && (
+                        <>
+                            <WorkTaskField label="شماره تماس مسئول"><bdi dir="ltr">{task.manualAssignee.phone}</bdi></WorkTaskField>
+                            <WorkTaskField label="کد ملی مسئول"><bdi dir="ltr">{task.manualAssignee.nationalCode}</bdi></WorkTaskField>
+                        </>
+                    )}
                     {!isCustomer && <WorkTaskField label="پیمانکار">{task.contractorName}</WorkTaskField>}
                 </Box>
                 <Divider />

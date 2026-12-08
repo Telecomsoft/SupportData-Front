@@ -26,6 +26,7 @@ export type KioskSearchItem = {
     branchName?: string | null
     cityName?: string | null
     provinceName?: string | null
+    provinceID?: number | null
     address?: string | null
     beneficiaryName?: string | null
     terminalID?: string | null

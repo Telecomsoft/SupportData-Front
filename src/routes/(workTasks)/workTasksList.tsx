@@ -21,6 +21,8 @@ import WorkTaskStateChip from '@components/section/workTasks/WorkTaskStateChip'
 import { useWorkTaskCatalog } from '@components/section/workTasks/WorkTaskDetailsForm'
 import { buildWorkTaskCreateForm } from '@src/data/dialogArrays/workTaskForm'
 import { CUSTOMER_TASK_TYPES, isTaskClosed, TASK_STATE, TASK_STATES, TASK_TYPES } from '@src/data/type/lookups'
+import { assigneePayload, type TaskAssignee } from '@src/data/type/workTaskAssignment'
+import { canAssignWorkTask, useWorkTaskTransitions } from '@hooks/useWorkTaskTransitions'
 import { useWorkTaskLookups } from '@hooks/useWorkTaskLookups'
 import { usePostQuery } from '@hooks/usePostQuery'
 import { useUserScope } from '@hooks/useUserScope'
@@ -48,6 +50,7 @@ function WorkTasksList({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
     const { canPerform } = useAccessCheck()
     const { isCustomer, isContractor } = useUserScope()
     const lookups = useWorkTaskLookups()
+    const stateRules = useWorkTaskTransitions()
     const canCreate = canPerform(201)                 // "Task - Create"; the server also checks the customer rules
     const canEditTask = canPerform(202)               // "Task - Edit"
     const canEditClosed = canPerform(207)             // editing a finished / cancelled / approved task
@@ -126,7 +129,7 @@ function WorkTasksList({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
     const canEditSelected = !isCustomer && canEditTask && !!selectedRow && !selectedRow.isLocked && (!isTaskClosed(selectedRow.state) || canEditClosed)
 
     const taskTypeOptions = isCustomer ? CUSTOMER_TASK_TYPES : TASK_TYPES
-    const createForm = buildWorkTaskCreateForm({ isMobile, isCustomer, canAssign: canPerform(203), isBankRequest: !!draft })
+    const createForm = buildWorkTaskCreateForm({ isMobile, isCustomer, canAssign: canAssignWorkTask(TASK_STATE.NEW, stateRules, canPerform), isBankRequest: !!draft })
     // two lines in one cell: the main value and a small second one
     const two = (top: ReactNode, bottom?: ReactNode, ltr = false) => (
         <Box sx={{ lineHeight: 1.25, py: 0.25, minWidth: 0 }}>
@@ -282,7 +285,7 @@ function WorkTasksList({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
                         state: TASK_STATES.filter(o => o.id === TASK_STATE.DRAFT || o.id === TASK_STATE.NEW),
                         errorIDs: (catalog.data?.value?.errors ?? []).map(e => ({ id: e.id, name: `${e.code} — ${e.title ?? ''}` })),
                         customerID: lookups.options.customerID,
-                        assignedToID: lookups.options.assignedToID,
+                        assignment: lookups.options.assignedToID,
                     }}
                     addDefaultValue={{ ...(draft ? { kiosk: draft.kiosks?.length === 1 ? draft.kiosks[0] : null, reportedIssue: draft.reportedIssue, description: draft.description, reportedAt: draft.reportedAt } : {}), workTaskType: taskTypeOptions.find((o) => o.id === 1002), state: TASK_STATES.find(o => o.id === TASK_STATE.NEW) }}
                     sendFinalData
@@ -293,7 +296,8 @@ function WorkTasksList({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
                         if (data?.kiosk?.id) payload.kioskID = data.kiosk.id
                         // the server's ReportedAt is not nullable: leave it out to mean "now"
                         if (!payload.reportedAt) delete payload.reportedAt
-                        return payload
+                        const { assignment, ...fields } = payload
+                        return { ...fields, ...assigneePayload(fields.state === TASK_STATE.DRAFT ? null : assignment as TaskAssignee) }
                     }) as any}
                     wrapperFunc={(created) => { if (draft) { setShowDrafts(false); setDraftVersion(v => v + 1) }; list.refetch(); if (created?.id) open(created.id) }}
                     snackbarOpen={snackbarOpen}
