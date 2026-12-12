@@ -38,6 +38,7 @@ import { snackbarOpenType } from '@type/snackbarOpen'
 import GeneralDialog from '@components/general/GeneralDialog'
 import GeneralConfirmDialog from '@components/general/GeneralConfirmDialog'
 import BaleTaskDispatchDialog from '@components/section/bale/BaleTaskDispatchDialog'
+import BaleLinkDialog from '@components/section/bale/BaleLinkDialog'
 import WorkTaskStateChip from '@components/section/workTasks/WorkTaskStateChip'
 import WorkTaskVisitCoordination from '@components/section/workTasks/WorkTaskVisitCoordination'
 import WorkTaskInfoTab, { WorkTaskDeadline } from '@components/section/workTasks/WorkTaskInfoTab'
@@ -94,7 +95,7 @@ const statusActionLabel = (transition: TaskTransition) => {
 
 const actionButton = { minHeight: 40, fontWeight: 700, borderRadius: 2, textTransform: 'none' } as const
 
-type Dialog = { kind: 'assign' | 'dates' | 'payment' | 'form' | 'bale' } | { kind: 'state'; transition: TaskTransition } | null
+type Dialog = { kind: 'assign' | 'dates' | 'payment' | 'form' | 'bale' | 'bale-invite' } | { kind: 'state'; transition: TaskTransition } | null
 
 function WorkTaskDetail({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
    const { workTaskId } = Route.useParams()
@@ -193,6 +194,8 @@ function WorkTaskDetail({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
    const canConfirmForm = staff && canPerform(208) && !t.serviceFormReceived
    const canPay = staff && hasWrite && t.state !== TASK_STATE.DRAFT
    const canSendToBale = canPerform(260)
+   const canInviteToBale = !isCustomer && Boolean(t.assignedToID) && !t.isManuallyAssigned &&
+      accessCheck({ accessInfoId: 101, KindAccessInfo: 'writeAccess' })
 
    const section = { canEdit, onSaved: afterFormSave, snackbarOpen }
    const kioskRestriction = t.isGeneratedVisit
@@ -291,7 +294,7 @@ function WorkTaskDetail({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
                      gap={1}
                      role="group"
                      aria-label="اقدامات دستورکار"
-                     sx={{ display: canAssign || statusActions.length || hasMoreActions || canSendToBale ? 'flex' : 'none' }}
+                     sx={{ display: canAssign || statusActions.length || hasMoreActions || canSendToBale || canInviteToBale ? 'flex' : 'none' }}
                   >
                      {canAssign && (
                         <Button
@@ -326,8 +329,13 @@ function WorkTaskDetail({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
                               {statusActionLabel(tr)}
                            </Button>
                         ))}
+                     {canInviteToBale && (
+                        <Button variant="cancel" onClick={() => setDialog({ kind: 'bale-invite' })}>
+                           دعوت مسئول به بله
+                        </Button>
+                     )}
                      {canSendToBale && (
-                        <Button variant="outlined" sx={actionButton} startIcon={<SendOutlinedIcon />} onClick={() => setDialog({ kind: 'bale' })}>
+                        <Button variant="main" startIcon={<SendOutlinedIcon />} onClick={() => setDialog({ kind: 'bale' })}>
                            ارسال به بله
                         </Button>
                      )}
@@ -515,7 +523,7 @@ function WorkTaskDetail({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
                            task={t}
                            canAttach={!locked && canPerform(211)}
                            canConfirmForm={canConfirmForm}
-                           canPrint={accessCheck({ accessInfoId: 115, KindAccessInfo: 'readAccess' })}
+                           canPrint={canPerform(212) || accessCheck({ accessInfoId: 115, KindAccessInfo: 'readAccess' })}
                            refreshKey={refreshKey}
                            onChanged={afterAction}
                            snackbarOpen={snackbarOpen}
@@ -537,6 +545,17 @@ function WorkTaskDetail({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
          </Stack>
 
          {/* ---------------- dialogs ---------------- */}
+         {dialog?.kind === 'bale-invite' && canInviteToBale && (
+            <BaleLinkDialog
+               key={id}
+               open
+               assignee={{ taskID: id, personnelID: t.assignedToID }}
+               userName={t.assignedToName}
+               close={close}
+               snackbarOpen={snackbarOpen}
+            />
+         )}
+
          {dialog?.kind === 'bale' && canSendToBale && (
             <BaleTaskDispatchDialog
                key={id}

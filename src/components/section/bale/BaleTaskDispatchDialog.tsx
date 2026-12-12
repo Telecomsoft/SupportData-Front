@@ -1,5 +1,8 @@
 import { useId, useRef, useState } from 'react'
-import { Alert, Autocomplete, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField, Typography } from '@mui/material'
+import { Alert, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Typography } from '@mui/material'
+import Button from '@mui/material/Button'
+import AutoCompleteComp from '@components/general/hookFromInputs/AutoComplete'
+import TextFieldComp from '@components/general/hookFromInputs/TextFieldComp'
 import { SNACKBAR_SEVERITIES } from '@components/hoc/withSnackbar'
 import { num } from '@components/section/statements/statementFormat'
 import { useGetData } from '@hooks/useGetData'
@@ -42,15 +45,15 @@ export default function BaleTaskDispatchDialog({ taskID, assigneeID, assigneeNam
    const accounts = useGetData<Recipient[]>('api/Bale/Accounts', 'bale-accounts', { enabled: canChooseRecipient })
    const assignee = useGetData<AssigneeStatus>(`api/Bale/TaskAssignee/${taskID}`, 'bale-task-assignee', { ids: [String(taskID)] })
    const dispatch = usePostData<DispatchRequest, DispatchResult>('api/Bale/Send', 'bale-send')
-   const [recipient, setRecipient] = useState<Recipient | null>(null)
+   const [recipient, setRecipient] = useState<{ id: number; name: string } | null>(null)
    const [note, setNote] = useState('')
    const [error, setError] = useState('')
    const status = assignee.data?.value
    const assignmentChanged = status && (status.personnelID ?? null) !== (assigneeID ?? null)
-   const eligible = (canChooseRecipient ? accounts.data?.value ?? [] : []).filter(
-      (account) => account.linked && account.notify && (status?.personnelID == null || account.personnelID !== status.personnelID)
-   )
-   const recipientID = recipient && eligible.some((account) => account.userID === recipient.userID) ? recipient.userID : undefined
+   const eligible = (canChooseRecipient ? accounts.data?.value ?? [] : [])
+      .filter((account) => account.linked && account.notify && (status?.personnelID == null || account.personnelID !== status.personnelID))
+      .map((account) => ({ id: account.userID, name: recipientLabel(account) }))
+   const recipientID = recipient && eligible.some((account) => account.id === recipient.id) ? recipient.id : undefined
    const canSend = !assignmentChanged && (recipient ? recipientID !== undefined : status?.status === 'ready')
    const assigneeWarning = assignmentChanged ? 'مسئول دستورکار تغییر کرده است. صفحهٔ دستورکار را دوباره بارگذاری کنید.'
       : status?.status === 'no_login' ? `هیچ حساب کاربری فعالی به رکورد پرسنلی ${num(status.personnelID)} متصل نیست. در مدیریت کاربران، پرسنل مرتبط حساب را بررسی کنید.`
@@ -103,20 +106,17 @@ export default function BaleTaskDispatchDialog({ taskID, assigneeID, assigneeNam
                   فرم PDF و راهنمای رفع خطاهای مرتبط، در صورت دسترسی گیرنده، همراه دستورکار ارسال می‌شوند.
                </Typography>
                <Typography variant="body2">
-                  گیرنده <strong>{recipient ? recipientLabel(recipient) : assigneeID ? assigneeName || `مسئول دستورکار (شمارهٔ ${num(assigneeID)})` : 'تعیین نشده'}</strong>
+                  گیرنده <strong>{recipient ? recipient.name : assigneeID ? assigneeName || `مسئول دستورکار (شمارهٔ ${num(assigneeID)})` : 'تعیین نشده'}</strong>
                </Typography>
                {canChooseRecipient && (
-                  <Autocomplete
+                  <AutoCompleteComp
+                     label={status?.status === 'ready' ? 'انتخاب گیرندهٔ دیگر (اختیاری)' : 'انتخاب گیرنده'}
                      options={eligible}
-                     value={recipient}
-                     onChange={(_, value) => { setRecipient(value); setError('') }}
-                     getOptionLabel={recipientLabel}
-                     isOptionEqualToValue={(option, value) => option.userID === value.userID}
-                     loading={accounts.isLoading}
-                     loadingText="در حال بارگذاری گیرنده‌ها…"
+                     selectedValue={recipient}
+                     onSelectionChange={(value) => { setRecipient(value); setError('') }}
+                     helperText={accounts.isLoading ? 'در حال بارگذاری گیرنده‌ها…' : undefined}
                      noOptionsText="حساب بلهٔ قابل ارسال پیدا نشد"
-                     disabled={dispatch.isPending || assignmentChanged}
-                     renderInput={(params) => <TextField {...params} label={status?.status === 'ready' ? 'انتخاب گیرندهٔ دیگر (اختیاری)' : 'انتخاب گیرنده'} />}
+                     disabled={dispatch.isPending || assignmentChanged || accounts.isLoading}
                   />
                )}
                {canChooseRecipient && (accounts.isError || Boolean(accounts.data?.error)) && (
@@ -125,25 +125,24 @@ export default function BaleTaskDispatchDialog({ taskID, assigneeID, assigneeNam
                {(assignmentChanged || !recipient) && assigneeWarning && <Alert severity="warning">{assigneeWarning}</Alert>}
                {!recipient && assignee.isLoading && <Typography variant="body2" role="status">در حال بررسی حساب بلهٔ مسئول…</Typography>}
                {!recipient && (assignee.isError || Boolean(assignee.data?.error)) && (
-                  <Alert severity="warning" action={<Button color="inherit" onClick={() => void assignee.refetch()}>تلاش مجدد</Button>}>
+                  <Alert severity="warning" action={<Button variant="cancel" onClick={() => void assignee.refetch()}>تلاش مجدد</Button>}>
                      وضعیت حساب بلهٔ مسئول بررسی نشد.
                   </Alert>
                )}
-               <TextField
+               <TextFieldComp
                   label="یادداشت برای گیرنده (اختیاری)"
-                  value={note}
+                  id={`${titleID}-note`}
+                  textFieldProps={{ value: note, size: 'small', minRows: 2, inputProps: { maxLength: 3500 } }}
                   onChange={(event) => setNote(event.target.value)}
                   multiline
-                  minRows={2}
-                  inputProps={{ maxLength: 3500 }}
                   disabled={dispatch.isPending}
                />
                {error && <Alert severity="error">{error}</Alert>}
             </Stack>
          </DialogContent>
          <DialogActions>
-            <Button onClick={close} disabled={dispatch.isPending}>انصراف</Button>
-            <Button variant="contained" onClick={() => void submit()} disabled={!canSend || dispatch.isPending}>
+            <Button variant="cancel" onClick={close} disabled={dispatch.isPending}>انصراف</Button>
+            <Button variant="main" onClick={() => void submit()} disabled={!canSend || dispatch.isPending}>
                {dispatch.isPending ? 'در حال ثبت ارسال…' : 'ارسال به بله'}
             </Button>
          </DialogActions>

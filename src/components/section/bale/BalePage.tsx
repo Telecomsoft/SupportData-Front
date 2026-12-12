@@ -31,6 +31,7 @@ type Row = {
 const BalePage = ({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) => {
     const { accessCheck } = useAccessCheck()
     const canSend = accessCheck({ accessInfoId: 260, KindAccessInfo: 'writeAccess' })
+    const canInvitePersonnel = accessCheck({ accessInfoId: 101, KindAccessInfo: 'writeAccess' })
     const accounts = useGetData<Row[]>('api/Bale/Accounts', 'bale-accounts')
     const send = usePostData<any, ResType & { value?: number }>('api/Bale/Send', 'bale-send')
 
@@ -39,6 +40,7 @@ const BalePage = ({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) => {
     const [taskId, setTaskId] = useState('')
     const [pdf, setPdf] = useState(false)
     const [qrFor, setQrFor] = useState<Row | null>(null)
+    const [inviteOpen, setInviteOpen] = useState(false)
 
     const [search, setSearch] = useState('')
     const [filter, setFilter] = useState<'all' | 'linked' | 'unlinked'>('all')
@@ -76,7 +78,12 @@ const BalePage = ({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) => {
                     <Typography variant="h6" fontWeight={700}>ربات بله</Typography>
                     <Typography variant="caption" color="text.secondary">اتصال کاربران به بله، دریافت اعلان و ارسال پیام</Typography>
                 </Box>
-                <Stack direction="row" gap={1}>
+                <Stack direction="row" gap={1} alignItems="center" flexWrap="wrap">
+                    {canInvitePersonnel && (
+                        <Button variant="main" startIcon={<QrCode2Icon />} onClick={() => setInviteOpen(true)}>
+                            دعوت پرسنل به بله
+                        </Button>
+                    )}
                     <Chip color="success" variant="outlined" label={`متصل: ${num(linkedRows.length)}`} />
                     <Chip variant="outlined" label={`متصل نیست: ${num(rows.length - linkedRows.length)}`} />
                 </Stack>
@@ -128,7 +135,7 @@ const BalePage = ({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) => {
                                             <TableCell>{r.linked ? <Chip size="small" color="success" label={r.displayName ? `متصل (${r.displayName})` : 'متصل'} /> : <Chip size="small" variant="outlined" label="متصل نیست" />}</TableCell>
                                             <TableCell sx={{ whiteSpace: 'nowrap' }}>{r.lastActivityAt ? dateFn(r.lastActivityAt) : '-'}</TableCell>
                                             <TableCell align="center">
-                                                <Button size="small" variant={r.linked ? 'outlined' : 'contained'} startIcon={<QrCode2Icon />} onClick={() => setQrFor(r)} sx={{ whiteSpace: 'nowrap', gap: 0.5 }}>
+                                                <Button size="small" variant={r.linked ? 'cancel' : 'main'} startIcon={<QrCode2Icon />} onClick={() => setQrFor(r)} sx={{ whiteSpace: 'nowrap', px: 2, gap: 0.5 }}>
                                                     {r.linked ? 'مدیریت' : 'کد QR'}
                                                 </Button>
                                             </TableCell>
@@ -162,6 +169,14 @@ const BalePage = ({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) => {
             </Grid>
 
             {qrFor && <BaleLinkDialog open close={() => setQrFor(null)} snackbarOpen={snackbarOpen} userID={qrFor.userID} userName={qrFor.userName} />}
+            {inviteOpen && canInvitePersonnel && (
+                <BaleLinkDialog
+                    open
+                    invitePersonnel
+                    close={() => { setInviteOpen(false); void accounts.refetch() }}
+                    snackbarOpen={snackbarOpen}
+                />
+            )}
         </Box>
     )
 }
