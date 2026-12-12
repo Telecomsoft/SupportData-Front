@@ -37,6 +37,7 @@ import WorkTaskBulkBar from '@components/section/workTasks/WorkTaskBulkBar'
 import WorkTaskStepButton from '@components/section/workTasks/WorkTaskStepButton'
 import TextFieldComp from '@components/general/hookFromInputs/TextFieldComp'
 import WorkTaskFilterBar, { EMPTY_WORKTASK_FILTER, WorkTaskFilterState } from '@components/section/workTasks/WorkTaskFilterBar'
+import WorkTaskQuickFilters from '@components/section/workTasks/WorkTaskQuickFilters'
 
 export const Route = createFileRoute('/(workTasks)/workTasksList')({
     component: withSnackbar(WorkTasksList),
@@ -214,12 +215,19 @@ function WorkTasksList({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
 
     return (
         <Grid container size={12} sx={{ position: 'relative', height: isMobile ? '100dvh' : 'auto', overflow: isMobile ? 'hidden' : 'visible', }}>
-            {canCreate && canPerform(111) && !isCustomer && !isContractor && <Grid size={12}><HelpdeskDrafts show={showDrafts} setShow={setShowDrafts} version={draftVersion} review={d => { setDraft(d); setAdding(true) }} /></Grid>}
+            {canCreate && canPerform(111) && !isCustomer && !isContractor && <Grid size={12}>
+                <HelpdeskDrafts
+                    show={showDrafts}
+                    setShow={setShowDrafts}
+                    version={draftVersion}
+                    review={d => { setDraft(d); setAdding(true) }}
+                    extra={<WorkTaskQuickFilters value={filter} onChange={changeFilter} />}
+                /></Grid>}
             {isLoading ? (
                 <Grid sx={{ m: 'auto', mt: isMobile ? '50%' : '20%', }}><CustomCircularProgress thickness={2} size={60} /></Grid>
             ) : isMobile ? (
                 // ---------------- mobile: search + cards + "load more" ----------------
-                <Box sx={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', overflowY: 'auto', gap: 1.5 ,pb: isMobile ? 35 : 0, }}>
+                <Box sx={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', overflowY: 'auto', gap: 1.5, pb: isMobile ? 35 : 0, }}>
                     <TextFieldComp placeholder="جستجو در شرح مشکل و توضیحات" textFieldProps={{ size: 'small', value: mobileSearch }}
                         onChange={e => setMobileSearch(e.target.value)} />
                     <WorkTaskFilterBar value={filter} onChange={changeFilter} customers={lookups.options.customerID} cities={lookups.options.cityID} technicians={lookups.options.assignedToID} isCustomer={isCustomer} />

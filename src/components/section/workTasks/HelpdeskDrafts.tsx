@@ -117,13 +117,14 @@ const DraftDescription = ({ id, value }: { id: number; value: string }) => {
     )
 }
 
-export default function HelpdeskDrafts({ review, version, show, setShow, loadOnMount = false, compact = false }: {
+export default function HelpdeskDrafts({ review, version, show, setShow, loadOnMount = false, compact = false, extra }: {
     review: (draft: BankDraft) => void
     version: number
     show: boolean
     setShow: (open: boolean) => void
     loadOnMount?: boolean
     compact?: boolean
+    extra?: ReactNode
 }) {
     const auth = useGetAuthorizationConfig()
     const { isMobile } = useDevice()
@@ -231,29 +232,56 @@ export default function HelpdeskDrafts({ review, version, show, setShow, loadOnM
     return <>
         {/* ───────── Status header ───────── */}
         <Paper variant="outlined" dir="rtl" sx={{ p: compact ? 1 : { xs: 1.25, sm: 1.5 }, mb: compact ? 0 : 1, borderRadius: radius.card, minWidth: 0 }}>
-            <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ xs: 'stretch', sm: 'center' }} gap={1}>
-                <Stack direction="row" alignItems="center" gap={1.25} sx={{ minWidth: 0 }}>
-                    <AccountBalanceOutlined color="primary" aria-hidden />
-                    <Box sx={{ minWidth: 0 }}>
-                        <Stack direction="row" alignItems="center" gap={1} flexWrap="wrap">
-                            <Typography fontWeight={700} sx={{ fontSize: { xs: '0.95rem', sm: '1rem' } }}>{DRAFT_TEXT.serviceTitle}</Typography>
-                            <Chip size="small" label={statusLabel} variant="outlined"
-                                color={status.isError || status.isLoading ? 'default' : active ? 'success' : 'warning'} />
-                        </Stack>
-                        {lastPoll && !compact && <Typography variant="caption" color="text.secondary">{DRAFT_TEXT.lastPoll}: {new Date(lastPoll).toLocaleString('fa-IR', { dateStyle: 'short', timeStyle: 'short' })}</Typography>}
+            <Stack direction={{ xs: 'column', md: 'row' }} alignItems={{ xs: 'stretch', md: 'center' }} gap={{ xs: 1, md: 2 }}>
+
+                {/* قسمت ۱ (سمت راست): دکمه‌های جدید */}
+                {extra && (
+                    <Box
+                        sx={{
+                            flex: 1,
+                            minWidth: 0,
+                            display: 'flex',
+                            alignItems: 'center',
+                            // خط جداکننده بین دو قسمت (فقط دسکتاپ)
+                            borderInlineEnd: { md: 1 },
+                            borderColor: { md: 'divider' },
+                            pe: { md: 2 },
+                        }}
+                    >
+                        {extra}
                     </Box>
-                </Stack>
+                )}
+
+                {/* قسمت ۲ (سمت چپ): میز خدمت + پیش‌نویس‌ها + ورود به بانک */}
                 <Stack
-                    direction="row" gap={1} alignItems="center" flexWrap="wrap"
-                    sx={{
-                        width: { xs: '100%', sm: 'auto' },
-                        '& > button': { flex: { xs: '1 1 140px', sm: '0 0 auto' }, minHeight: { xs: 44, sm: 'auto' }, borderRadius: { xs: radius.pill, sm: radius.tile } },
-                    }}
+                    direction={{ xs: 'column', sm: 'row' }}
+                    alignItems={{ xs: 'stretch', sm: 'center' }}
+                    gap={{ xs: 1, sm: 2 }}
+                    sx={{ minWidth: 0, flexShrink: 0 }}
                 >
-                    <Button variant={active ? 'contained' : 'outlined'} sx={{ fontSize: { xs: '0.8rem', sm: '1rem' } }} onClick={() => { setPage(0); setShow(true) }}>
-                        {DRAFT_TEXT.bankDrafts}{loadOnMount && drafts.data ? ` (${drafts.data.items.length.toLocaleString('fa-IR')}${drafts.data.hasMore ? '+' : ''})` : ''}
-                    </Button>
-                    {!active && !problem && status.data && <Button variant="contained" sx={{ fontSize: { xs: '0.8rem', sm: '1rem' } }} onClick={start}>{DRAFT_TEXT.login}</Button>}
+                    <Stack direction="row" alignItems="center" gap={1.25} sx={{ minWidth: 0 }}>
+                        <AccountBalanceOutlined color="primary" aria-hidden />
+                        <Box sx={{ minWidth: 0 }}>
+                            <Stack direction="row" alignItems="center" gap={1} flexWrap="wrap">
+                                <Typography fontWeight={700} sx={{ fontSize: { xs: '0.95rem', sm: '1rem' } }}>{DRAFT_TEXT.serviceTitle}</Typography>
+                                <Chip size="small" label={statusLabel} variant="outlined"
+                                    color={status.isError || status.isLoading ? 'default' : active ? 'success' : 'warning'} />
+                            </Stack>
+                            {lastPoll && !compact && <Typography variant="caption" color="text.secondary">{DRAFT_TEXT.lastPoll}: {new Date(lastPoll).toLocaleString('fa-IR', { dateStyle: 'short', timeStyle: 'short' })}</Typography>}
+                        </Box>
+                    </Stack>
+                    <Stack
+                        direction="row" gap={1} alignItems="center" flexWrap="wrap"
+                        sx={{
+                            width: { xs: '100%', sm: 'auto' },
+                            '& > button': { flex: { xs: '1 1 140px', sm: '0 0 auto' }, minHeight: { xs: 44, sm: 'auto' }, borderRadius: { xs: radius.pill, sm: radius.tile } },
+                        }}
+                    >
+                        <Button variant={active ? 'contained' : 'outlined'} sx={{ fontSize: { xs: '0.8rem', sm: '1rem' } }} onClick={() => { setPage(0); setShow(true) }}>
+                            {DRAFT_TEXT.bankDrafts}{loadOnMount && drafts.data ? ` (${drafts.data.items.length.toLocaleString('fa-IR')}${drafts.data.hasMore ? '+' : ''})` : ''}
+                        </Button>
+                        {!active && !problem && status.data && <Button variant="contained" sx={{ fontSize: { xs: '0.8rem', sm: '1rem' } }} onClick={start}>{DRAFT_TEXT.login}</Button>}
+                    </Stack>
                 </Stack>
             </Stack>
             {problem && <Alert sx={{ mt: 1, ...alertSx }} severity="warning" action={status.isError && <Button color="inherit" onClick={() => void status.refetch()}>{DRAFT_TEXT.retry}</Button>}>{problem}</Alert>}
@@ -432,8 +460,10 @@ export default function HelpdeskDrafts({ review, version, show, setShow, loadOnM
                 <DialogContent sx={{ px: { xs: 1.5, sm: 3 }, pt: { xs: 2, sm: 2.5 }, overscrollBehavior: 'contain' }}>
                     <Stack gap={2}>
                         <TextFieldComp autoFocus label={DRAFT_TEXT.username} textFieldSx={fieldSx}
-                            textFieldProps={{ required: true, name: 'username', autoComplete: 'username',
-                                inputProps: { autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false } }} />
+                            textFieldProps={{
+                                required: true, name: 'username', autoComplete: 'username',
+                                inputProps: { autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false }
+                            }} />
                         <TextFieldComp type="password" label={DRAFT_TEXT.password} textFieldSx={fieldSx}
                             textFieldProps={{ required: true, name: 'password', autoComplete: 'off' }} />
                         <Paper variant="outlined" sx={{ p: 1.25, borderRadius: radius.field }}>
@@ -445,8 +475,10 @@ export default function HelpdeskDrafts({ review, version, show, setShow, loadOnM
                             </Stack>
                         </Paper>
                         <TextFieldComp label={DRAFT_TEXT.captchaInput} textFieldSx={fieldSx}
-                            textFieldProps={{ required: true, name: 'captcha', autoComplete: 'off', value: answer,
-                                inputProps: { dir: 'ltr', autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false } }}
+                            textFieldProps={{
+                                required: true, name: 'captcha', autoComplete: 'off', value: answer,
+                                inputProps: { dir: 'ltr', autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false }
+                            }}
                             onChange={e => setAnswer(e.target.value)} />
                         {error && <Alert severity="error" sx={alertSx}>{error}</Alert>}
                     </Stack>

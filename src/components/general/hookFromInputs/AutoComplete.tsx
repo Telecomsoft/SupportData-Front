@@ -156,12 +156,12 @@ const RegisteredAutoComplete = ({
                             {...(!!config.isFreeSolo && { freeSolo: config?.isFreeSolo })}
                             {...(!!config.getOptionLabel &&
                                 autocompleteType !== 'freeSolo' && {
-                                    getOptionLabel: (option: AutoCompleteOption) => config?.getOptionLabel?.(option),
-                                })}
+                                getOptionLabel: (option: AutoCompleteOption) => config?.getOptionLabel?.(option),
+                            })}
                             {...(!!config?.isOptionEqualToValue &&
                                 autocompleteType !== 'freeSolo' && {
-                                    isOptionEqualToValue: (opt, val) => config?.isOptionEqualToValue?.(opt, val),
-                                })}
+                                isOptionEqualToValue: (opt, val) => config?.isOptionEqualToValue?.(opt, val),
+                            })}
                             value={controllerValue ?? (config.isMultiple ? [] : null)}
                             onChange={(event, newValue) => {
                                 if (autocompleteType === 'freeSolo') {
@@ -226,9 +226,9 @@ type ControlledAutoCompleteProps<TOption extends AutoCompleteOption> = {
     size?: TextFieldCompProps['size']
     sx?: SxProps<Theme>
 } & (
-    | { multiple?: false; selectedValue: TOption | null; onSelectionChange: (selection: TOption | null) => void }
-    | { multiple: true; selectedValue: TOption[]; onSelectionChange: (selection: TOption[]) => void }
-)
+        | { multiple?: false; selectedValue: TOption | null; onSelectionChange: (selection: TOption | null) => void }
+        | { multiple: true; selectedValue: TOption[]; onSelectionChange: (selection: TOption[]) => void }
+    )
 
 const ControlledAutoComplete = <TOption extends AutoCompleteOption>(props: ControlledAutoCompleteProps<TOption>) => {
     const field = <StyledAutoComplete
@@ -243,7 +243,9 @@ const ControlledAutoComplete = <TOption extends AutoCompleteOption>(props: Contr
         autoHighlight={props.autoHighlight}
         groupBy={props.groupBy}
         noOptionsText={props.noOptionsText}
+        disableCloseOnSelect={props.multiple}
         limitTags={props.limitTags}
+        getLimitTagsText={(more) => `+${more}`}
         sx={props.sx}
         getOptionLabel={option => option.name}
         getOptionKey={option => option.id}
