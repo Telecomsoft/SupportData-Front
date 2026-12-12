@@ -155,7 +155,7 @@ const ResultsPaper = ({ children, ...props }: HTMLAttributes<HTMLElement>) => {
  * returns at most 50 kiosks that contain it anywhere. Every result is a two-line row, with the typed text highlighted.
  * The form value is the chosen kiosk object (or null).
  */
-const KioskSearchField = ({ value, label, control, size = 12, helperText, validators, disabled, placeholder, initialInputValue = '' }: any) => {
+const KioskSearchField = ({ value, label, control, size = 12, helperText, validators, disabled, placeholder, autoFocus, initialInputValue = '' }: any) => {
     const candidates = useContext(BranchKiosksContext)
     const scoped = !!candidates?.length
     const search = usePostData<{ text: string; number: number }, any>('api/WorkTask/SearchKiosks', 'search-kiosks')
@@ -250,6 +250,7 @@ const KioskSearchField = ({ value, label, control, size = 12, helperText, valida
                                 renderInput={(params: any) => (
                                     <StyledTextField
                                         {...params}
+                                        autoFocus={autoFocus}
                                         label={label}
                                         placeholder={placeholder ?? 'سریال، شعبه، شهر، مشتری...'}
                                         error={!!error}

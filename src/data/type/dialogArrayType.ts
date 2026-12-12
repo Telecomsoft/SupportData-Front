@@ -14,6 +14,7 @@ export type DialogArrayType = {
     kind: 'combo' | 'textField' | 'checkbox' | 'uploadFile' | 'custom' | 'datePicker'
     type?: 'multiple' | 'number' | 'freeSolo' | 'name' | 'string' | 'searchable' | 'date' | 'password' | 'choice' | 'natural' | 'float' | 'time'
     options?: option[]
+    defaultToNow?: boolean
     disable?: boolean
     ltr?: boolean,
     validators?: RegisterOptions

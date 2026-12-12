@@ -52,14 +52,14 @@ export const USER: DialogArrayType[] = [
         showWhen: (v: any) => v.userType?.id === 5,
         validators: { ...REQUIRED_VALIDATOR },
     },
-    // {
-    //     label: 'پرسنل مرتبط (اختیاری)',
-    //     value: 'personnelID',
-    //     type: 'choice',
-    //     kind: 'combo',
-    //     size: 12,
-    //     component: AutoCompleteComp,
-    // },
+    {
+        label: 'پرسنل مرتبط (اختیاری)',
+        value: 'personnelID',
+        type: 'choice',
+        kind: 'combo',
+        size: 12,
+        component: AutoCompleteComp,
+    },
 ]
 
 export const ASSIGNPASSWORD = [

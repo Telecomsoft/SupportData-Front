@@ -7,6 +7,7 @@ type StateRules = Record<number, Record<number, number>>
 export type TaskTransition = { from: number; to: number; permission: number; label: string; confirm: string }
 
 const transitionText = (from: number, to: number) => {
+    if (to === TASK_STATE.CANCELLED) return { label: 'لغو دستورکار', confirm: 'دستورکار لغو شود؟ این اقدام قابل بازگشت نیست.' }
     if (to === TASK_STATE.DRAFT) return { label: 'بازگشت به پیش نویس', confirm: 'دستورکار به پیش نویس برگردد؟' }
     if (from === TASK_STATE.DRAFT && to === TASK_STATE.NEW) return { label: 'ثبت دستورکار', confirm: 'پیش نویس ثبت شود؟' }
     if (from === TASK_STATE.DONE && to === TASK_STATE.ASSIGNED) return { label: 'بازگشت برای اصلاح', confirm: 'دستورکار به مسئول فعلی برگردد؟' }

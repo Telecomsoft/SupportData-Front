@@ -16,7 +16,7 @@ export const buildRepairCreateForm = (isMobile: boolean): DialogArrayType[] => {
         { label: 'سریال قطعه', value: 'serial', kind: 'textField', size: half, component: TextFieldComp, ltr: true, helperText: 'برای مدل‌های سریال‌دار الزامی است' },
         { label: 'شماره فعالیت', value: 'workTaskID', type: 'natural', kind: 'textField', size: half, component: TextFieldComp, helperText: 'کیوسک و مشتری از روی آن پر می‌شود' },
         { label: 'مشتری (اگر فعالیت ندارد)', value: 'customerID', kind: 'combo', type: 'choice', size: half, component: AutoCompleteComp },
-        { label: 'زمان دریافت (خالی = همین حالا)', value: 'receivedAt', type: 'date', kind: 'textField', size: 12, component: JalaliDatePicker },
+        { label: 'زمان دریافت', value: 'receivedAt', type: 'date', kind: 'textField', size: 12, component: JalaliDatePicker, defaultToNow: true, includeTime: true },
         { label: 'توضیحات', value: 'description', kind: 'textField', multiline: true, maxRows: 3, size: 12, component: TextFieldComp },
     ]
 }
@@ -59,6 +59,6 @@ export const buildRepairAssignForm = (): DialogArrayType[] => [
 /** POST api/Repair/ChangeRepairState */
 export const buildRepairChangeStateForm = (message: string): DialogArrayType[] => [
     { label: message, value: '_msg', kind: 'custom', noValue: true, component: SectionTitle },
-    { label: 'زمان واقعی انجام (خالی = همین حالا)', value: 'effectiveAt', type: 'date', kind: 'textField', size: 12, component: JalaliDatePicker },
+    { label: 'زمان واقعی انجام', value: 'effectiveAt', type: 'date', kind: 'textField', size: 12, component: JalaliDatePicker, defaultToNow: true, includeTime: true },
     { label: 'توضیح', value: 'note', kind: 'textField', multiline: true, maxRows: 3, size: 12, component: TextFieldComp },
 ]

@@ -1,10 +1,16 @@
-import React from 'react'
+import React, { useCallback, useId, useRef, useState } from 'react'
+import { IconButton, InputAdornment, useMediaQuery } from '@mui/material'
+import CalendarMonthOutlinedIcon from '@mui/icons-material/CalendarMonthOutlined'
+import ClearIcon from '@mui/icons-material/Clear'
 import StyledTextField from './general/input/StyledTextField'
 import DatePicker, { DateObject } from 'react-multi-date-picker'
+import JalaliClock from './JalaliClock'
 import persian from 'react-date-object/calendars/persian'
 import persian_fa from 'react-date-object/locales/persian_fa'
 import Grid from '@mui/material/Grid2'
 import { Controller, Control, FieldValues, Path } from 'react-hook-form'
+import { formatLocalDateTime } from '@utility/dateConverter'
+import { persianToLatinNumber } from '@utility/persianToLatinNumber'
 
 interface JalaliDatePickerProps<T extends FieldValues = any> {
    value: Path<T>
@@ -12,16 +18,29 @@ interface JalaliDatePickerProps<T extends FieldValues = any> {
    label?: string
    validators?: any
    disabled?: boolean
-   defaultValue?: string | Date | DateObject
+   defaultValue?: string | number | Date | DateObject
    size?: number
    plugins?: any
    format?: string
    errors?: any
+   includeTime?: boolean
+   item?: { includeTime?: boolean }
 }
 declare module 'react-multi-date-picker' {
    interface DatePickerProps<Multiple extends boolean = false, Range extends boolean = false> {
       position?: 'top' | 'bottom' | 'left' | 'right'
    }
+}
+
+const dateOnly = /^\d{4}-\d{2}-\d{2}$/
+const jalaliDateTime = /^\d{4}\/\d{1,2}\/\d{1,2}\s+(?:[01]?\d|2[0-3]):[0-5]\d$/
+
+const normalizeToISO = (value: JalaliDatePickerProps['defaultValue']) => {
+   if (typeof value === 'string') return value
+   if (value instanceof DateObject) return value.toDate().toISOString()
+   if (value instanceof Date) return value.toISOString()
+   if (typeof value === 'number' && value) return new Date(value).toISOString()
+   return ''
 }
 
 const JalaliDatePicker: React.FC<JalaliDatePickerProps> = ({
@@ -34,55 +53,108 @@ const JalaliDatePicker: React.FC<JalaliDatePickerProps> = ({
    plugins,
    format,
    defaultValue,
+   item,
+   includeTime = item?.includeTime ?? false,
 }) => {
-   const normalizeToISO = (val: any) => {
-      if (!val) return ''
-      if (typeof val === 'string') return val
-      if (val instanceof DateObject) return val.toDate().toISOString()
-      if (val instanceof Date) return val.toISOString()
-      if (typeof val === 'number') return new Date(val).toISOString()
-      return ''
-   }
+   const id = useId()
+   const clockBesideCalendar = useMediaQuery('(min-width: 680px) and (max-height: 720px)')
+   const invalidDateText = useRef(false)
+   const [portalTarget, setPortalTarget] = useState<HTMLElement>()
+   const findDialogContainer = useCallback((element: HTMLDivElement | null) => {
+      // The time fields must stay inside the dialog's focus trap while the popup escapes its scroll area.
+      setPortalTarget(element?.closest<HTMLElement>('.MuiDialog-container') ?? undefined)
+   }, [])
+   const rules = includeTime
+      ? { ...validators, validate: (value: string) => {
+         if (invalidDateText.current) return 'تاریخ و ساعت معتبر وارد کنید.'
+         return !value || (!dateOnly.test(value) && Number.isFinite(Date.parse(value))) || 'ساعت و دقیقه را وارد کنید.'
+      } }
+      : validators
 
    return (
-      <Grid container size={size} justifyContent={'flex-start'} alignItems={'flex-start'} dir="rtl">
+      <Grid ref={includeTime ? findDialogContainer : undefined} container size={size}
+         justifyContent="flex-start" alignItems="flex-start" dir="rtl">
          <Controller
             control={control}
             name={value}
-            rules={validators}
-            defaultValue={normalizeToISO(defaultValue) || new Date().toISOString()}
-            render={({ field: { onChange, value, ref } }) => (
-               <DatePicker
-                  calendar={persian}
-                  locale={persian_fa}
-                  portal
-                  zIndex={1500}
-                  calendarPosition="bottom-center"
-                  value={value ? new Date(value) : ''}
-                  onChange={(date: DateObject | null) => {
-                     if (date instanceof DateObject) {
-                        const d = date.toDate()
-                        const pad = (n: number) => String(n).padStart(2, '0')
-                        onChange(
-                           `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
-                        )
-                     } else {
-                        onChange('')
-                     }
-                  }}
-                  containerStyle={{ width: '100%' }}
-                  {...(!!format && { format })}
-                  {...(!!plugins && { plugins })}
-                  render={
-                     <StyledTextField
-                        disabled={disabled}
-                        label={label}
-                        required={!!validators?.required}
-                        inputRef={ref}
-                     />
-                  }
-               />
-            )}
+            rules={rules}
+            defaultValue={normalizeToISO(defaultValue) || (includeTime ? '' : new Date().toISOString())}
+            render={({ field: { onChange, onBlur, value, ref }, fieldState: { error } }) => {
+               const selected = value ? new Date(dateOnly.test(value) && includeTime ? `${value}T00:00:00` : value) : null
+               return (
+                  <DatePicker
+                     calendar={persian}
+                     locale={persian_fa}
+                     portal
+                     portalTarget={portalTarget}
+                     zIndex={1500}
+                     calendarPosition="bottom-center"
+                     disabled={disabled}
+                     onOpenPickNewDate={includeTime ? false : undefined}
+                     format={includeTime ? 'YYYY/MM/DD HH:mm' : format}
+                     plugins={includeTime ? [
+                        ...(plugins ?? []),
+                        <JalaliClock key="clock" position={clockBesideCalendar ? 'right' : 'bottom'} />,
+                     ] : plugins}
+                     value={selected && Number.isFinite(selected.getTime()) ? selected : ''}
+                     onChange={(picked: DateObject | null, options) => {
+                        if (includeTime && options?.isTyping) {
+                           const raw = options.input?.querySelector('input')?.value ?? ''
+                           invalidDateText.current = !picked || !jalaliDateTime.test(persianToLatinNumber(raw).trim())
+                           if (invalidDateText.current) return
+                        }
+                        invalidDateText.current = false
+                        if (!(picked instanceof DateObject)) {
+                           onChange('')
+                           return
+                        }
+
+                        const date = picked.toDate()
+                        if (includeTime && (options?.isTyping || date.getHours() !== selected?.getHours()
+                           || date.getMinutes() !== selected?.getMinutes())) {
+                           date.setSeconds(0, 0)
+                        }
+                        onChange(formatLocalDateTime(date))
+                     }}
+                     containerStyle={{ width: '100%' }}
+                     render={(dateText, openCalendar, handleValueChange) => (
+                        <StyledTextField
+                           id={id}
+                           value={dateText}
+                           onFocus={openCalendar}
+                           onBlur={onBlur}
+                           onChange={handleValueChange}
+                           disabled={disabled}
+                           label={label}
+                           required={!!validators?.required}
+                           error={includeTime && !!error}
+                           helperText={includeTime ? error?.message : undefined}
+                           inputRef={ref}
+                           inputProps={includeTime ? { dir: 'ltr' } : undefined}
+                           InputProps={includeTime ? {
+                              endAdornment: (
+                                 <InputAdornment position="end">
+                                    {value && (
+                                       <IconButton type="button" size="small" aria-label={`پاک کردن ${label}`} disabled={disabled}
+                                          onMouseDown={event => event.preventDefault()} onClick={() => {
+                                             invalidDateText.current = false
+                                             onChange('')
+                                          }}>
+                                          <ClearIcon fontSize="small" />
+                                       </IconButton>
+                                    )}
+                                    <IconButton type="button" size="small" aria-label={`تقویم و ساعت — ${label}`} disabled={disabled}
+                                       onClick={openCalendar}>
+                                       <CalendarMonthOutlinedIcon fontSize="small" />
+                                    </IconButton>
+                                 </InputAdornment>
+                              ),
+                           } : undefined}
+                        />
+                     )}
+                  />
+               )
+            }}
          />
       </Grid>
    )

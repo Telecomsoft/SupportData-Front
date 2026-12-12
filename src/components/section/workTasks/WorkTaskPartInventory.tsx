@@ -18,25 +18,26 @@ import { useWorkTaskCatalog } from './WorkTaskDetailsForm'
 import { WorkTaskSection } from './WorkTaskSection'
 
 type InstalledPart = { id: number; deviceModelID: number; deviceModelName?: string; serial?: string }
-type StockPart = { deviceModelID: number; deviceModelName?: string; quantity: number; serials: string[]; isSerialTracked: boolean }
 type PartChange = { id: number; deviceModelID: number; name?: string; serial?: string; installed: boolean; removed: boolean }
 type Transfer = {
     id: number; deviceModelID: number; deviceModelName?: string; kind: number; state: number;
     quantity: number; serials?: string[] | null; date: string; description?: string
 }
 type Inventory = {
-    installed: InstalledPart[]; available: StockPart[]; technicianID?: number; technicianName?: string;
-    canChange: boolean; transfers: Transfer[]
+    installed: InstalledPart[]; canChange: boolean; transfers: Transfer[]; updatedAt?: string | null
 }
 type Operation = 'install' | 'replace' | 'remove'
-type ChangeRequest = { workTaskID: number; technicianID: number; removeKioskPartID?: number; fitDeviceModelID?: number; fitSerial?: string; note: string }
+type ChangeRequest = {
+    workTaskID: number; updatedAt: string | null; recordWithoutInventory: true;
+    removeKioskPartID?: number; fitDeviceModelID?: number; fitSerial?: string; note: string
+}
 type Props = {
     taskID: number; kioskID?: number; kioskSerial?: string; revision: number; partChanges?: PartChange[] | null;
     legacyModelIDs?: number[] | null; onSaved: () => void; snackbarOpen: snackbarOpenType
 }
 
 const labels = { install: 'نصب قطعه', replace: 'تعویض قطعه', remove: 'خارج کردن قطعه' }
-const modelName = (part: InstalledPart | StockPart) => part.deviceModelName || `مدل #${part.deviceModelID}`
+const modelName = (part: InstalledPart | Transfer) => part.deviceModelName || `مدل #${part.deviceModelID}`
 const installedLabel = (part: InstalledPart) =>
     `${modelName(part)} · ${part.serial ? `سریال ${part.serial}` : `شناسه #${part.id}`}`
 const quantity = new Intl.NumberFormat('fa-IR')
@@ -50,30 +51,32 @@ function PartChangeDialog({ operation, inventory, taskID, onClose, onSaved, onCo
     const [serial, setSerial] = useState('')
     const [note, setNote] = useState('')
     const [error, setError] = useState('')
+    const [version] = useState(inventory.updatedAt ?? null)
+    const changed = version !== (inventory.updatedAt ?? null)
     const request = usePostData<ChangeRequest, { error: number; errorMessage?: string }>('api/WorkTask/ReplaceKioskPart')
     const needsOut = operation !== 'install'
     const needsIn = operation !== 'remove'
     const outPart = inventory.installed.find(part => part.id === outID)
-    const available = inventory.available.filter(part => !part.isSerialTracked || part.serials.length > 0)
-    const inPart = available.find(part => part.deviceModelID === inID)
+    const catalog = useWorkTaskCatalog(needsIn)
+    const activeModels = catalog.data?.error ? [] : catalog.data?.value?.parts.filter(part => part.isActive) ?? []
+    const inPart = activeModels.find(part => part.id === inID)
     const needsSerial = inPart?.isSerialTracked
     const installedOptions = inventory.installed.map(part => ({ id: part.id, name: installedLabel(part) }))
-    const stockOptions = available.map(part => ({
-        id: part.deviceModelID, name: `${modelName(part)} · موجودی ${quantity.format(part.quantity)}`,
+    const modelOptions = activeModels.map(part => ({
+        id: part.id, name: [part.code, part.name].filter(Boolean).join(' · ') || `مدل #${part.id}`,
     }))
-    const serialOptions = inPart?.serials.map(value => ({ id: value, name: value })) ?? []
-    const valid = inventory.canChange && inventory.technicianID && (!needsOut || outPart)
-        && (!needsIn || (inPart && (!needsSerial || inPart.serials.includes(serial))))
+    const valid = inventory.canChange && !changed && (!needsOut || outPart)
+        && (!needsIn || (inPart && (!needsSerial || serial.trim())))
 
     const submit = async (event: FormEvent) => {
         event.preventDefault()
-        if (!valid || !inventory.technicianID || request.isPending) return
+        if (!valid || request.isPending) return
         setError('')
         try {
             const result = await request.mutateAsync({
-                workTaskID: taskID, technicianID: inventory.technicianID,
-                removeKioskPartID: outPart?.id, fitDeviceModelID: inPart?.deviceModelID,
-                fitSerial: needsSerial ? serial : undefined, note: note.trim(),
+                workTaskID: taskID, updatedAt: version, recordWithoutInventory: true,
+                removeKioskPartID: outPart?.id, fitDeviceModelID: inPart?.id,
+                fitSerial: needsSerial ? serial.trim() : undefined, note: note.trim(),
             })
             if (result.error === 0) onSaved()
             else {
@@ -81,7 +84,7 @@ function PartChangeDialog({ operation, inventory, taskID, onClose, onSaved, onCo
                 if (result.error === 409) onConflict()
             }
         } catch {
-            setError('نتیجهٔ ثبت دریافت نشد. موجودی را بررسی کنید و در صورت نیاز دوباره تلاش کنید.')
+            setError('نتیجهٔ ثبت دریافت نشد. فهرست قطعات کیوسک را بررسی کنید و در صورت نیاز دوباره تلاش کنید.')
             onConflict()
         }
     }
@@ -92,24 +95,30 @@ function PartChangeDialog({ operation, inventory, taskID, onClose, onSaved, onCo
                 <DialogTitle id="part-change-title">{labels[operation]}</DialogTitle>
                 <DialogContent dividers>
                     <Stack gap={2}>
-                        <Typography variant="body2" color="text.secondary">
-                            {needsIn ? 'موجودی تکنسین' : 'تحویل قطعه به تکنسین'} · {inventory.technicianName || '—'}
-                        </Typography>
                         {needsOut && <AutoCompleteComp label="قطعهٔ نصب‌شده برای خروج" options={installedOptions}
                             selectedValue={installedOptions.find(option => option.id === outID) ?? null}
                             onSelectionChange={option => setOutID(option?.id ?? null)}
                             disabled={request.isPending} required autoHighlight noOptionsText="قطعه‌ای در موجودی کیوسک پیدا نشد" />}
-                        {needsIn && <AutoCompleteComp label="قطعهٔ جدید از موجودی تکنسین" options={stockOptions}
-                            selectedValue={stockOptions.find(option => option.id === inID) ?? null}
-                            onSelectionChange={option => { setInID(option?.id ?? null); setSerial('') }}
-                            disabled={request.isPending} required autoHighlight noOptionsText="قطعهٔ قابل نصب پیدا نشد" />}
-                        {needsSerial && <AutoCompleteComp label="سریال قطعهٔ جدید" options={serialOptions}
-                            selectedValue={serialOptions.find(option => option.id === serial) ?? null}
-                            onSelectionChange={option => setSerial(option?.id ?? '')}
-                            disabled={request.isPending} required autoHighlight noOptionsText="سریال پیدا نشد" />}
+                        {needsIn && (catalog.isError || catalog.data?.error) ? (
+                            <Alert severity="error" action={<Button color="inherit" disabled={catalog.isFetching}
+                                onClick={() => void catalog.refetch()}>تلاش مجدد</Button>}>فهرست مدل قطعات در دسترس نیست.</Alert>
+                        ) : needsIn && (
+                            <AutoCompleteComp label="مدل قطعهٔ جدید" options={modelOptions}
+                                selectedValue={modelOptions.find(option => option.id === inID) ?? null}
+                                onSelectionChange={option => { setInID(option?.id ?? null); setSerial('') }}
+                                disabled={request.isPending || catalog.isLoading} required autoHighlight
+                                noOptionsText="مدل فعالی پیدا نشد" />
+                        )}
+                        {needsSerial && <TextFieldComp id="work-task-fit-part-serial" label="سریال قطعهٔ جدید" dir="ltr"
+                            textFieldProps={{ value: serial, size: 'small', required: true }}
+                            onChange={event => setSerial(event.target.value)} disabled={request.isPending} />}
                         <TextFieldComp label="یادداشت (اختیاری)" textFieldProps={{ value: note, size: 'small', minRows: 2 }}
                             onChange={event => setNote(event.target.value)} multiline disabled={request.isPending} />
-                        {error && <Alert severity="error">{error}</Alert>}
+                        {(changed || error) && (
+                            <Alert severity="error">
+                                {changed ? 'فهرست قطعات تغییر کرده است. این پنجره را ببندید و قطعات را دوباره بررسی کنید.' : error}
+                            </Alert>
+                        )}
                     </Stack>
                 </DialogContent>
                 <DialogActions disableSpacing sx={{ px: 3, py: 1.5, gap: 1, flexWrap: 'wrap' }}>
@@ -131,22 +140,34 @@ function TaskTransfers({ transfers, partChanges, legacyModelIDs }: {
     transfers: Transfer[]; partChanges: PartChange[]; legacyModelIDs: number[]
 }) {
     const catalog = useWorkTaskCatalog(legacyModelIDs.length > 0)
+    const movementKey = (kind: number, modelID: number, serial?: string) => JSON.stringify([kind, modelID, serial ?? null])
+    const matchedTransfers = new Map<string, number>()
+    for (const transfer of transfers) {
+        if (transfer.state !== PART_STATE.DONE || (transfer.kind !== fitInKiosk && transfer.kind !== takeFromKiosk)) continue
+        for (const serial of transfer.serials?.length ? transfer.serials : [undefined]) {
+            const key = movementKey(transfer.kind, transfer.deviceModelID, serial)
+            matchedTransfers.set(key, (matchedTransfers.get(key) ?? 0) + (serial ? 1 : transfer.quantity))
+        }
+    }
     const installedOrRemoved = partChanges.flatMap(part => [
         ...(part.installed ? [{ part, kind: fitInKiosk }] : []),
         ...(part.removed ? [{ part, kind: takeFromKiosk }] : []),
-    ]).filter(({ part, kind }) => !transfers.some(transfer =>
-        transfer.state === PART_STATE.DONE && transfer.kind === kind && transfer.deviceModelID === part.deviceModelID
-        && (part.serial ? transfer.serials?.includes(part.serial) : !transfer.serials?.length)
-    ))
+    ]).filter(({ part, kind }) => {
+        const key = movementKey(kind, part.deviceModelID, part.serial)
+        const remaining = matchedTransfers.get(key) ?? 0
+        if (!remaining) return true
+        matchedTransfers.set(key, remaining - 1)
+        return false
+    })
     const legacy = legacyModelIDs.filter(id => !partChanges.some(part => part.deviceModelID === id)
         && !transfers.some(transfer => transfer.deviceModelID === id && transfer.state === PART_STATE.DONE
             && (transfer.kind === fitInKiosk || transfer.kind === takeFromKiosk)))
 
     return (
         <Stack gap={0.75}>
-            <Typography component="h3" variant="subtitle2">گردش قطعات این دستورکار</Typography>
+            <Typography component="h3" variant="subtitle2">سوابق قطعات این دستورکار</Typography>
             {!transfers.length && !installedOrRemoved.length && !legacy.length ? (
-                <Typography variant="body2" color="text.secondary">گردش قطعه‌ای ثبت نشده است.</Typography>
+                <Typography variant="body2" color="text.secondary">تغییر قطعه‌ای ثبت نشده است.</Typography>
             ) : (
                 <Stack component="ul" divider={<Divider component="li" />} sx={{ listStyle: 'none', m: 0, p: 0 }}>
                     {transfers.map(transfer => (
@@ -185,19 +206,17 @@ function TaskTransfers({ transfers, partChanges, legacyModelIDs }: {
 export default function WorkTaskPartInventory({ taskID, kioskID, kioskSerial, revision, partChanges, legacyModelIDs, onSaved, snackbarOpen }: Props) {
     const client = useQueryClient()
     const [operation, setOperation] = useState<Operation | null>(null)
-    const query = useGetData<Inventory>(`api/WorkTask/PartInventory/${taskID}`, 'work-task-part-inventory',
+    const query = useGetData<Inventory>(`api/WorkTask/PartInventory/${taskID}?includeTechnicianStock=false`, 'work-task-part-inventory',
         { ids: [String(taskID), String(kioskID), String(revision)] })
     const inventory = query.isError || query.data?.error ? undefined : query.data?.value
     const hasInstalled = Boolean(inventory?.installed.length)
-    const hasStock = inventory?.available.some(part => !part.isSerialTracked || part.serials.length > 0)
-    const canChange = inventory?.canChange && Boolean(inventory.technicianID) && !query.isFetching
+    const canChange = inventory?.canChange && !query.isFetching
 
     const saved = () => {
         setOperation(null)
         snackbarOpen('تغییر قطعه ثبت شد', SNACKBAR_SEVERITIES.SUCCESS)
         void client.invalidateQueries({ queryKey: ['work-task-part-inventory'] })
         void client.invalidateQueries({ queryKey: ['kiosk-parts', String(kioskID)] })
-        void client.invalidateQueries({ queryKey: ['pt-my-parts'] })
         onSaved()
     }
 
@@ -224,20 +243,14 @@ export default function WorkTaskPartInventory({ taskID, kioskID, kioskSerial, re
                         </Stack>
                     ) : <Typography variant="body2">قطعهٔ نصب‌شده‌ای برای این کیوسک ثبت نشده است.</Typography>)}
                     {inventory.canChange && (
-                        <>
-                            {!inventory.technicianID && <Alert severity="info">برای ثبت تغییر قطعه، دستورکار را به یک تکنسین ثبت‌شده ارجاع دهید.</Alert>}
-                            {inventory.technicianID && !hasStock && <Typography variant="body2" color="text.secondary">
-                                قطعهٔ قابل نصب در موجودی تکنسین نیست.
-                            </Typography>}
-                            <Stack direction="row" useFlexGap flexWrap="wrap" gap={1}>
-                                <Button variant="main" startIcon={<AddIcon />} disabled={!canChange || !hasStock}
-                                    onClick={() => setOperation('install')}>{labels.install}</Button>
-                                <Button variant="main" startIcon={<SwapHorizIcon />} disabled={!canChange || !hasInstalled || !hasStock}
-                                    onClick={() => setOperation('replace')}>{labels.replace}</Button>
-                                <Button variant="cancel" startIcon={<RemoveCircleOutlineIcon />} disabled={!canChange || !hasInstalled}
-                                    onClick={() => setOperation('remove')}>{labels.remove}</Button>
-                            </Stack>
-                        </>
+                        <Stack direction="row" useFlexGap flexWrap="wrap" gap={1}>
+                            <Button variant="main" startIcon={<AddIcon />} disabled={!canChange}
+                                onClick={() => setOperation('install')}>{labels.install}</Button>
+                            <Button variant="main" startIcon={<SwapHorizIcon />} disabled={!canChange || !hasInstalled}
+                                onClick={() => setOperation('replace')}>{labels.replace}</Button>
+                            <Button variant="cancel" startIcon={<RemoveCircleOutlineIcon />} disabled={!canChange || !hasInstalled}
+                                onClick={() => setOperation('remove')}>{labels.remove}</Button>
+                        </Stack>
                     )}
                     {kioskID && <Divider />}
                     <TaskTransfers transfers={inventory.transfers ?? []} partChanges={partChanges ?? []}

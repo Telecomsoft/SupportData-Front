@@ -52,3 +52,12 @@ export const dateFn = (value?: string | null, withTime: boolean = true) => {
       formatMatcher: 'best fit',
    })
 }
+const padDatePart = (value: number) => String(value).padStart(2, '0')
+
+export const formatLocalDate = (date: Date) =>
+   `${date.getFullYear()}-${padDatePart(date.getMonth() + 1)}-${padDatePart(date.getDate())}`
+
+export const formatLocalTime = (date: Date) =>
+   `${padDatePart(date.getHours())}:${padDatePart(date.getMinutes())}:${padDatePart(date.getSeconds())}`
+
+export const formatLocalDateTime = (date: Date) => `${formatLocalDate(date)}T${formatLocalTime(date)}`

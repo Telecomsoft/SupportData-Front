@@ -62,7 +62,11 @@ function Users({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
     const permissionRoles = useGetData<PermissionRole[]>('api/Role/List', 'get-roles-user')
     const customers = useGetData<{ id: number; name: string }[]>('api/Customer/ListCustomers', 'list-customers-for-users')
     const personnel = useGetData<{ id: number; firstName: string; lastName: string }[]>('api/Personnel/ListPersonnel', 'list-personnel-for-users')
-    const personnelOptions = (personnel.data?.value ?? []).map((p) => ({ id: p.id, name: `${p.firstName} ${p.lastName}`.trim() }))
+    const personnelOptions = (personnel.data?.value ?? []).map((p) => ({
+        id: p.id,
+        name: `${p.firstName} ${p.lastName}`.trim() + ` (#${p.id})`,
+    }))
+    const personnelAvailable = Boolean(personnel.data && !personnel.data.error)
 
     const [selectedItem, setSelectedItem] = useState<User | undefined | null>(null)
     const [addKind, setAddKind] = useState(null)
@@ -199,8 +203,9 @@ function Users({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
                     <GeneralDialog
                         width={sizeConverter(350, 'width')}
                         title={'کاربر'}
-                        array={USER}
+                        array={personnelAvailable ? USER : USER.filter((field) => field.value !== 'personnelID')}
                         defaultValue={defultValue}
+                        staticServerData={!personnelAvailable && openDialog === 'edit' ? { personnelID: defultValue?.personnelID } : undefined}
                         editEndpoint={'api/User/Edit'}
                         createEndpoint={'api/User/Create'}
                         snackbarOpen={snackbarOpen}

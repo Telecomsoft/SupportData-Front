@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Alert, Box, Button, Divider, Stack, Typography } from '@mui/material'
 import SaveOutlinedIcon from '@mui/icons-material/SaveOutlined'
+import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
 import type { snackbarOpenType } from '@type/snackbarOpen'
 import AutoCompleteComp from '@components/general/hookFromInputs/AutoComplete'
 import TextFieldComp from '@components/general/hookFromInputs/TextFieldComp'
@@ -11,10 +12,10 @@ import KioskSearchField, { type KioskSearchItem } from './KioskSearchField'
 import { WorkTaskField, WorkTaskSection, useSaveWorkTaskSection, workTaskGrid } from './WorkTaskSection'
 import { WorkTaskCosts, WorkTaskCostsEditor, workTaskCostsChanged, type WorkTaskCostData, type WorkTaskCostUpdate } from './WorkTaskCosts'
 import { useGetData } from '@hooks/useGetData'
-import { nameOf, TASK_TYPES, WORK_MODES, type Option } from '@src/data/type/lookups'
+import { nameOf, TASK_STATE, TASK_TYPES, WORK_MODES, type Option } from '@src/data/type/lookups'
 
 type CatalogError = { id: number; code: number; title?: string; solution?: string }
-type CatalogPart = { id: number; code?: string; name?: string; isActive: boolean }
+type CatalogPart = { id: number; code?: string; name?: string; isActive: boolean; isSerialTracked: boolean }
 
 type Task = WorkTaskCostData & {
     id: number; updatedAt?: string; kioskID?: number; kioskSerial?: string; workTaskType: number; state: number;
@@ -30,11 +31,11 @@ type FormData = {
 }
 type Props = {
     canEdit: boolean; onSaved: () => Promise<Task | undefined>; snackbarOpen: snackbarOpenType
-    task: Task; isCustomer: boolean; canChangeKiosk: boolean
+    task: Task; isCustomer: boolean; canChangeKiosk: boolean; kioskRestriction?: string
 }
 
 const errorLabel = (e: CatalogError) => [e.code, e.title].filter(Boolean).join(' — ')
-const detailFieldSize = { xs: 12, md: 6 }
+const detailFieldSize = { xs: 12, sm: 6 }
 
 const chosenOption = (options: Option[], id?: number | null, label?: string) =>
     id == null ? null : options.find(option => option.id === id) ?? { id, name: label || `#${id}` }
@@ -65,79 +66,108 @@ const formChanged = (values: ReturnType<typeof formValues>, defaults: ReturnType
         return values[key] !== defaults[key]
     })
 
-const DetailsEditor = ({ task, canChangeKiosk, errors, onSaved, snackbarOpen }:
+const DetailsEditor = ({ task, canChangeKiosk, kioskRestriction, errors, onSaved, snackbarOpen }:
     Props & { errors: CatalogError[] }) => {
     const [baseline, setBaseline] = useState(task)
-    const observedTask = useRef(task)
-    const [controlRevision, setControlRevision] = useState(0)
+    const [costBaseline, setCostBaseline] = useState(task)
+    const [costRevision, setCostRevision] = useState(0)
+    const [kioskOpen, setKioskOpen] = useState(false)
+    const [received, setReceived] = useState<{ previous: Task; saved: Task }>()
+    const freshTask = received?.previous === task ? received.saved : task
+    const observedDetails = useRef(task)
+    const observedCosts = useRef(task)
+    const saving = useRef(false)
     const [costUpdate, setCostUpdate] = useState<WorkTaskCostUpdate | null>(null)
     const [values, setValues] = useState(() => formValues(task))
-    const [busy, setBusy] = useState(false)
+    const [savingSection, setSavingSection] = useState<'details' | 'costs'>()
+    const busy = savingSection !== undefined
     const { control, getValues, reset } = useForm<Pick<FormData, 'kiosk'>>({
         defaultValues: { kiosk: formKiosk(task) },
     })
     const kiosk = useWatch({ control, name: 'kiosk' })
-    const saveAction = costUpdate?.values ? 'UpdateWorkTaskForm' : 'UpdateWorkTaskDetails'
-    const { save, error } = useSaveWorkTaskSection<Task>(saveAction, snackbarOpen)
+    const detailsSave = useSaveWorkTaskSection<Task>('UpdateWorkTaskDetails', snackbarOpen)
+    const costsSave = useSaveWorkTaskSection<Task>('UpdateWorkTaskCosts', snackbarOpen)
 
     const selectedErrorsWithSolutions = errors.filter(error => values.errorIDs.includes(error.id) && error.solution)
     const defaults = useMemo(() => formValues(baseline), [baseline])
-    const dirty = costUpdate !== null || (kiosk?.id ?? null) !== (baseline.kioskID ?? null) || formChanged(values, defaults)
-    const invalid = costUpdate?.invalid ?? false
+    const kioskChanged = (kiosk?.id ?? null) !== (baseline.kioskID ?? null)
+    const dirty = kioskChanged || formChanged(values, defaults)
+    const needsKiosk = baseline.state !== TASK_STATE.DRAFT && [1002, 1003].includes(values.workTaskType)
+    const invalidKiosk = needsKiosk && !kiosk && (kioskChanged || values.workTaskType !== baseline.workTaskType)
 
     const resetDraft = useCallback((fresh: Task) => {
         setBaseline(fresh)
         setValues(formValues(fresh))
-        setCostUpdate(null)
         reset({ kiosk: formKiosk(fresh) })
-        setControlRevision(previous => previous + 1)
+        setKioskOpen(false)
     }, [reset])
 
     useEffect(() => {
-        if (busy || observedTask.current === task) return
-
-        if (dirty) {
-            const fresh = formValues(task)
-            // Workflow actions can update the task version and the delay reason while a detail draft is open.
-            // Keep the older version if persisted form fields changed so a stale save cannot overwrite them.
-            const delayChangedOnBoth = fresh.delayReason !== defaults.delayReason && values.delayReason !== defaults.delayReason
-            if (delayChangedOnBoth || (task.kioskID ?? null) !== (baseline.kioskID ?? null)
-                || formChanged(fresh, { ...defaults, delayReason: fresh.delayReason }) || workTaskCostsChanged(task, baseline)) return
-
-            observedTask.current = task
-            setBaseline(task)
-            if (fresh.delayReason !== defaults.delayReason) {
-                setValues(previous => ({ ...previous, delayReason: fresh.delayReason }))
-            }
+        if (busy || observedDetails.current === freshTask) return
+        if (!dirty) {
+            observedDetails.current = freshTask
+            resetDraft(freshTask)
             return
         }
 
-        observedTask.current = task
-        resetDraft(task)
-    }, [baseline, busy, defaults, dirty, resetDraft, task, values.delayReason])
+        // Rebase over cost saves and workflow changes, but retain the conflict check for edited fields.
+        const fresh = formValues(freshTask)
+        const delayChangedOnBoth = fresh.delayReason !== defaults.delayReason && values.delayReason !== defaults.delayReason
+        if (delayChangedOnBoth || (freshTask.kioskID ?? null) !== (baseline.kioskID ?? null)
+            || formChanged(fresh, { ...defaults, delayReason: fresh.delayReason })) return
+
+        observedDetails.current = freshTask
+        setBaseline(freshTask)
+        if (fresh.delayReason !== defaults.delayReason) {
+            setValues(previous => ({ ...previous, delayReason: fresh.delayReason }))
+        }
+    }, [baseline, busy, defaults, dirty, freshTask, resetDraft, values.delayReason])
+
+    useEffect(() => {
+        if (busy || observedCosts.current === freshTask) return
+        const changed = workTaskCostsChanged(freshTask, costBaseline)
+        if (costUpdate && changed) return
+
+        observedCosts.current = freshTask
+        setCostBaseline(freshTask)
+        if (changed) setCostRevision(previous => previous + 1)
+    }, [busy, costBaseline, costUpdate, freshTask])
 
     const set = <K extends keyof typeof values>(key: K, value: (typeof values)[K]) =>
         setValues(prev => ({ ...prev, [key]: value }))
 
-    const onSubmit = async (event: FormEvent) => {
+    const onSubmit = async (event: FormEvent, section: 'details' | 'costs') => {
         event.preventDefault()
-        if (busy || !dirty || invalid) return
-        setBusy(true)
+        if (saving.current) return
+        if (section === 'details' ? !dirty || invalidKiosk || (kioskChanged && !canChangeKiosk) : !costUpdate?.values) return
+
+        saving.current = true
+        setSavingSection(section)
         try {
-            // The existing details endpoint expects the unchanged workflow values alongside the editable fields.
-            const saved = await save({
-                ...values, id: baseline.id, updatedAt: baseline.updatedAt, kioskID: getValues('kiosk')?.id ?? null,
-                state: baseline.state, assignedToID: baseline.assignedToID ?? null,
-                contractorID: baseline.contractorID ?? null, costs: costUpdate?.values,
-            })
+            const saved = section === 'costs'
+                ? await costsSave.save({ ...costUpdate?.values, id: costBaseline.id, updatedAt: costBaseline.updatedAt })
+                : await detailsSave.save({
+                    ...values, id: baseline.id, updatedAt: baseline.updatedAt, kioskID: getValues('kiosk')?.id ?? null,
+                    state: baseline.state, assignedToID: baseline.assignedToID ?? null,
+                    contractorID: baseline.contractorID ?? null,
+                })
             if (!saved) return
 
             const fresh = await onSaved()
-            observedTask.current = fresh ?? task
-            // The detail response also includes the manual contact.
-            resetDraft(fresh ?? { ...baseline, ...saved, manualAssignee: baseline.manualAssignee })
+            const next = fresh ?? { ...freshTask, ...saved, manualAssignee: freshTask.manualAssignee }
+            setReceived(fresh ? undefined : { previous: task, saved: next })
+            if (section === 'details') {
+                observedDetails.current = next
+                resetDraft(next)
+            } else {
+                observedCosts.current = next
+                setCostBaseline(next)
+                setCostUpdate(null)
+                setCostRevision(previous => previous + 1)
+            }
         } finally {
-            setBusy(false)
+            saving.current = false
+            setSavingSection(undefined)
         }
     }
 
@@ -159,55 +189,84 @@ const DetailsEditor = ({ task, canChangeKiosk, errors, onSaved, snackbarOpen }:
         )
     }
     const notes = (label: string, key: 'reportedIssue' | 'diagnosisNote' | 'delayReason' | 'workDoneNote' | 'description') => (
-        <TextFieldComp size={key === 'description' ? 12 : detailFieldSize} multiline maxRows={8} label={label} disabled={busy}
+        <TextFieldComp size={detailFieldSize} multiline maxRows={8} label={label} disabled={busy}
             textFieldProps={{ value: values[key], size: 'small', minRows: 2 }}
             onChange={event => set(key, event.target.value)} />
     )
 
     return (
-        <Box component="form" onSubmit={onSubmit}>
-            <Stack gap={1.5}>
-                {canChangeKiosk ? (
-                    <Grid container>
-                        <KioskSearchField key={controlRevision} value="kiosk" label="سریال کیوسک" initialInputValue={baseline.kioskSerial ?? ''}
-                            control={control} disabled={busy} />
-                    </Grid>
-                ) : <WorkTaskField label="سریال کیوسک">{task.kioskSerial}</WorkTaskField>}
-                <Grid container spacing={1.5}>
-                    {option('نوع دستورکار', TASK_TYPES, values.workTaskType, id => id != null && set('workTaskType', id), true, task.isGeneratedVisit)}
-                    {option('نحوه انجام کار', WORK_MODES, values.workMode, id => set('workMode', id))}
-                </Grid>
-                {task.manualAssignee && (
-                    <Box sx={workTaskGrid}>
-                        <WorkTaskField label="شماره تماس مسئول"><bdi dir="ltr">{task.manualAssignee.phone}</bdi></WorkTaskField>
-                        <WorkTaskField label="کد ملی مسئول"><bdi dir="ltr">{task.manualAssignee.nationalCode}</bdi></WorkTaskField>
-                    </Box>
-                )}
-                <Grid container spacing={1.5} alignItems="flex-start">
-                    {multiple('مشکل گزارش شده از فهرست خطاها', errors.map(error => ({ id: error.id, name: errorLabel(error) })), 'errorIDs')}
-                    {notes('شرح گزارش', 'reportedIssue')}
-                    {notes('توضیحات تکمیلی کارشناس', 'diagnosisNote')}
-                    {notes('علت تاخیر', 'delayReason')}
-                    {notes('کار انجام شده', 'workDoneNote')}
-                    {notes('ملاحظات', 'description')}
-                </Grid>
-                {selectedErrorsWithSolutions.length > 0 && (
-                    <Stack gap={1.5}>
-                        {selectedErrorsWithSolutions.map(error => (
-                            <WorkTaskField key={error.id} label={errorLabel(error)}>{error.solution}</WorkTaskField>
-                        ))}
+        <Stack gap={2}>
+            <Box component="form" onSubmit={event => void onSubmit(event, 'details')}>
+                <Stack gap={1.5}>
+                    <Stack direction="row" alignItems="center" justifyContent="space-between" gap={1}>
+                        <WorkTaskField label="سریال کیوسک"><bdi dir="ltr">{baseline.kioskSerial}</bdi></WorkTaskField>
+                        {canChangeKiosk && (
+                            <Button type="button" size="small" startIcon={<EditOutlinedIcon />} disabled={busy}
+                                aria-expanded={kioskOpen} onClick={() => {
+                                    if (kioskOpen) reset({ kiosk: formKiosk(baseline) })
+                                    setKioskOpen(!kioskOpen)
+                                }}>
+                                {kioskOpen ? 'انصراف از تغییر کیوسک' : baseline.kioskID ? 'تغییر کیوسک' : 'انتخاب کیوسک'}
+                            </Button>
+                        )}
                     </Stack>
-                )}
+                    {kioskRestriction && <Typography variant="caption" color="text.secondary">{kioskRestriction}</Typography>}
+                    {canChangeKiosk && kioskOpen && (
+                        <Grid container>
+                            <KioskSearchField value="kiosk" label="کیوسک جدید" control={control} disabled={busy} autoFocus
+                                helperText={invalidKiosk ? 'برای این نوع دستورکار کیوسک را انتخاب کنید.' :
+                                    'با ذخیره مشخصات، مشتری، شعبه و مهلت پاسخ به‌روزرسانی می‌شوند.'} />
+                        </Grid>
+                    )}
+                    <Grid container spacing={1.5}>
+                        {option('نوع دستورکار', TASK_TYPES, values.workTaskType, id => id != null && set('workTaskType', id), true, task.isGeneratedVisit)}
+                        {option('نحوه انجام کار', WORK_MODES, values.workMode, id => set('workMode', id))}
+                    </Grid>
+                    {task.manualAssignee && (
+                        <Box sx={workTaskGrid}>
+                            <WorkTaskField label="شماره تماس مسئول"><bdi dir="ltr">{task.manualAssignee.phone}</bdi></WorkTaskField>
+                            <WorkTaskField label="کد ملی مسئول"><bdi dir="ltr">{task.manualAssignee.nationalCode}</bdi></WorkTaskField>
+                        </Box>
+                    )}
+                    <Grid container spacing={1.5} alignItems="flex-start">
+                        {multiple('مشکل گزارش شده از فهرست خطاها', errors.map(error => ({ id: error.id, name: errorLabel(error) })), 'errorIDs')}
+                        {notes('شرح گزارش', 'reportedIssue')}
+                        {notes('توضیحات تکمیلی کارشناس', 'diagnosisNote')}
+                        {notes('علت تاخیر', 'delayReason')}
+                        {notes('کار انجام شده', 'workDoneNote')}
+                        {notes('ملاحظات', 'description')}
+                    </Grid>
+                    {dirty && detailsSave.error && <Alert severity="error">{detailsSave.error}</Alert>}
+                    <Stack direction="row" justifyContent="flex-end"
+                        sx={{ position: 'sticky', bottom: 0, zIndex: 1, bgcolor: 'background.paper', py: 0.5 }}>
+                        <Button type="submit" variant="contained" startIcon={<SaveOutlinedIcon />}
+                            disabled={busy || !dirty || invalidKiosk || (kioskChanged && !canChangeKiosk)}>
+                            {savingSection === 'details' ? 'در حال ذخیره…' : 'ذخیره مشخصات'}
+                        </Button>
+                    </Stack>
+                    {selectedErrorsWithSolutions.length > 0 && (
+                        <Stack gap={1.5}>
+                            {selectedErrorsWithSolutions.map(error => (
+                                <WorkTaskField key={error.id} label={errorLabel(error)}>{error.solution}</WorkTaskField>
+                            ))}
+                        </Stack>
+                    )}
 
-                <WorkTaskCostsEditor key={controlRevision} task={baseline} busy={busy} invalid={costUpdate?.invalid ?? false} onChange={setCostUpdate} />
-                {dirty && error && <Alert severity="error">{error}</Alert>}
-            </Stack>
-            <Stack direction="row" justifyContent="flex-end" sx={{ mt: 2 }}>
-                <Button type="submit" variant="contained" startIcon={<SaveOutlinedIcon />} disabled={busy || !dirty || invalid}>
-                    {busy ? 'در حال ذخیره…' : 'ذخیره'}
-                </Button>
-            </Stack>
-        </Box>
+                </Stack>
+            </Box>
+
+            <Box component="form" onSubmit={event => void onSubmit(event, 'costs')}>
+                <WorkTaskCostsEditor key={costRevision} task={freshTask} busy={busy}
+                    invalid={costUpdate?.invalid ?? false} onChange={setCostUpdate} />
+                {costUpdate && costsSave.error && <Alert severity="error" sx={{ mt: 1 }}>{costsSave.error}</Alert>}
+                <Stack direction="row" justifyContent="flex-end" sx={{ mt: 2 }}>
+                    <Button type="submit" variant="contained" startIcon={<SaveOutlinedIcon />}
+                        disabled={busy || !costUpdate?.values}>
+                        {savingSection === 'costs' ? 'در حال ذخیره…' : 'ذخیره هزینه‌ها'}
+                    </Button>
+                </Stack>
+            </Box>
+        </Stack>
     )
 }
 

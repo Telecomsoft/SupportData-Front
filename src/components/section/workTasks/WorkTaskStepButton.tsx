@@ -1,5 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useState } from 'react'
+import { useForm } from 'react-hook-form'
+import JalaliDatePicker from '@components/JalaliDatePicker'
 import axios from 'axios'
 import {
     Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Slide, Stack, Typography,
@@ -14,6 +16,7 @@ import { useGetAuthorizationConfig } from '@hooks/useGetAuthorizationConfig'
 import { useAccessCheck } from '@utility/accessCheck'
 import { useDevice } from '@hooks/useDevice'
 import getEndpoint from '@utility/getEndPoint'
+import { formatLocalDateTime } from '@utility/dateConverter'
 import TextFieldComp from '@components/general/hookFromInputs/TextFieldComp'
 
 const NEXT_STEP: Record<number, { to: number; color: 'primary' | 'success' }> = {
@@ -50,18 +53,26 @@ const WorkTaskStepButton = ({ task, snackbarOpen, onDone, variant = 'outlined' }
     const [note, setNote] = useState('')
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState('')
+    const { control, handleSubmit, reset } = useForm({ defaultValues: { effectiveAt: '' } })
     const step = nextStep(task)
     if (!step) return null
 
-    const close = () => { if (busy) return; setOpen(false); setNote(''); setError('') }
-    const submit = async () => {
+    const close = () => {
+        if (busy) return
+        setOpen(false)
+        setNote('')
+        setError('')
+        reset()
+    }
+    const submit = handleSubmit(async ({ effectiveAt }) => {
         setBusy(true)
         setError('')
         try {
-            const res = await axios.post(getEndpoint() + 'api/WorkTask/ChangeWorkTaskState', { workTaskID: task.id, newState: step.to, note: note || null }, authConfig).then((r) => r.data)
+            const res = await axios.post(getEndpoint() + 'api/WorkTask/ChangeWorkTaskState', { workTaskID: task.id, newState: step.to, effectiveAt: effectiveAt || null, note: note || null }, authConfig).then((r) => r.data)
             if (res?.error !== 0) { setError(`${res?.errorMessage ?? 'انجام نشد'}`); return }
             setOpen(false)
             setNote('')
+            reset()
             snackbarOpen(`دستورکار #${task.id}: ${step.label}`, SNACKBAR_SEVERITIES.SUCCESS)
             onDone()
         } catch (e: any) {
@@ -69,8 +80,13 @@ const WorkTaskStepButton = ({ task, snackbarOpen, onDone, variant = 'outlined' }
         } finally {
             setBusy(false)
         }
-    }
+    })
 
+    const recordsTime = step.to === TASK_STATE.DONE || step.to === TASK_STATE.FINISHED
+    const dateInput = recordsTime ? (
+        <JalaliDatePicker value="effectiveAt" control={control} includeTime disabled={busy}
+            label="زمان واقعی انجام" />
+    ) : null
     const title = `${step.label} - دستورکار #${task.id}`
 
     return (
@@ -78,7 +94,11 @@ const WorkTaskStepButton = ({ task, snackbarOpen, onDone, variant = 'outlined' }
             <Button
                 size="small" variant={variant} color={step.color}
                 sx={{ whiteSpace: 'nowrap', minWidth: 0, px: 1, py: 0.25, fontSize: 12, lineHeight: 1.4 }}
-                onClick={(e) => { e.stopPropagation(); setOpen(true) }}
+                onClick={(e) => {
+                    e.stopPropagation()
+                    reset({ effectiveAt: recordsTime ? formatLocalDateTime(new Date()) : '' })
+                    setOpen(true)
+                }}
                 onDoubleClick={(e) => e.stopPropagation()}
             >
                 {step.label}
@@ -174,6 +194,7 @@ const WorkTaskStepButton = ({ task, snackbarOpen, onDone, variant = 'outlined' }
                                 {step.confirm}
                             </Typography>
                             {error && <Alert severity="error" sx={{ fontSize: '0.8rem', borderRadius: 2 }}>{error}</Alert>}
+                            {dateInput}
                             <TextFieldComp label="توضیح (اختیاری)" textFieldProps={{ value: note }} onChange={e => setNote(e.target.value)} multiline maxRows={4} />
                         </Stack>
                     </Box>
@@ -206,6 +227,7 @@ const WorkTaskStepButton = ({ task, snackbarOpen, onDone, variant = 'outlined' }
                         <Stack gap={2} sx={{ pt: 1 }}>
                             <Typography>{step.confirm}</Typography>
                             {error && <Alert severity="error">{error}</Alert>}
+                            {dateInput}
                             <TextFieldComp label="توضیح (اختیاری)" textFieldProps={{ value: note }} onChange={e => setNote(e.target.value)} multiline maxRows={3} />
                         </Stack>
                     </DialogContent>

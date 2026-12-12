@@ -25,7 +25,7 @@ export const buildWorkTaskCreateForm = ({ isMobile, isCustomer, canAssign, isBan
             ...(!isBankRequest ? [{ label: 'وضعیت', value: 'state', kind: 'combo', type: 'choice', emptyValue: TASK_STATE.NEW, size: half, component: AutoCompleteComp } as DialogArrayType] : []),
             { label: 'مشکل گزارش شده از فهرست خطاها', value: 'errorIDs', autocompleteType: 'multiple', type: 'multiple', kind: 'combo', size: 12, component: AutoCompleteComp } as DialogArrayType,
             { label: 'مشتری (فقط وقتی کیوسک ندارد)', value: 'customerID', kind: 'combo', type: 'choice', size: half, component: AutoCompleteComp } as DialogArrayType,
-            { label: 'زمان گزارش (خالی = همین حالا)', value: 'reportedAt', type: 'date', kind: 'textField', size: half, component: JalaliDatePicker } as DialogArrayType,
+            { label: 'زمان گزارش', value: 'reportedAt', type: 'date', kind: 'textField', size: half, component: JalaliDatePicker, defaultToNow: true, includeTime: true } as DialogArrayType,
         ]),
         { label: 'شرح گزارش', value: 'reportedIssue', kind: 'textField', multiline: true, maxRows: 4, size: 12, component: TextFieldComp, validators: isCustomer ? REQUIRED_VALIDATOR : undefined },
         ...(canAssign && !isCustomer
@@ -44,19 +44,24 @@ export const buildAssignForm = (): DialogArrayType[] => [
 ]
 
 /** POST api/WorkTask/ChangeWorkTaskState */
-export const buildChangeStateForm = (message: string, requiresReason = false): DialogArrayType[] => [
-    { label: message, value: '_msg', kind: 'custom', noValue: true, component: SectionTitle },
-    { label: 'زمان واقعی انجام (خالی = همین حالا)', value: 'effectiveAt', type: 'date', kind: 'textField', size: 12, component: JalaliDatePicker },
-    requiresReason
-        ? { label: 'علت تاخیر', value: 'delayReason', kind: 'textField', multiline: true, maxRows: 3, size: 12, component: TextFieldComp, validators: REQUIRED_VALIDATOR }
-        : { label: 'توضیح', value: 'note', kind: 'textField', multiline: true, maxRows: 3, size: 12, component: TextFieldComp },
-]
+export const buildChangeStateForm = (
+    message: string, reason: 'delay' | 'cancel' | 'optional' = 'optional',
+): DialogArrayType[] => {
+    const heading: DialogArrayType = { label: message, value: '_msg', kind: 'custom', noValue: true, component: SectionTitle }
+    const note: DialogArrayType = { label: 'توضیح', value: 'note', kind: 'textField', multiline: true, maxRows: 3, size: 12, component: TextFieldComp }
+    if (reason === 'cancel') return [heading, { ...note, label: 'علت لغو', validators: REQUIRED_VALIDATOR }]
+    return [
+        heading,
+        { label: 'زمان واقعی انجام', value: 'effectiveAt', type: 'date', kind: 'textField', size: 12, component: JalaliDatePicker, defaultToNow: true, includeTime: true },
+        reason === 'delay' ? { ...note, label: 'علت تاخیر', value: 'delayReason', validators: REQUIRED_VALIDATOR } : note,
+    ]
+}
 
 /** POST api/WorkTask/CorrectWorkTaskDates */
 export const buildCorrectDatesForm = (hasFinished: boolean): DialogArrayType[] => [
     { label: 'مهلت و روز تاخیر دوباره محاسبه می‌شوند و این تغییر در تاریخچه ثبت می‌ماند.', value: '_msg', kind: 'custom', noValue: true, component: SectionTitle },
-    { label: 'زمان گزارش', value: 'reportedAt', type: 'date', kind: 'textField', size: 12, component: JalaliDatePicker },
-    ...(hasFinished ? [{ label: 'زمان اتمام', value: 'finishedAt', type: 'date', kind: 'textField', size: 12, component: JalaliDatePicker } as DialogArrayType] : []),
+    { label: 'زمان گزارش', value: 'reportedAt', type: 'date', kind: 'textField', size: 12, component: JalaliDatePicker, includeTime: true },
+    ...(hasFinished ? [{ label: 'زمان اتمام', value: 'finishedAt', type: 'date', kind: 'textField', size: 12, component: JalaliDatePicker, includeTime: true } as DialogArrayType] : []),
     { label: 'دلیل اصلاح', value: 'note', kind: 'textField', multiline: true, maxRows: 3, size: 12, component: TextFieldComp, validators: { ...REQUIRED_VALIDATOR } },
 ]
 
@@ -64,5 +69,5 @@ export const buildCorrectDatesForm = (hasFinished: boolean): DialogArrayType[] =
 export const buildPaymentForm = (): DialogArrayType[] => [
     { label: 'مبلغ پرداخت‌شده (ریال)', value: 'paidAmount', type: 'natural', kind: 'textField', size: 12, component: TextFieldComp, validators: { ...REQUIRED_VALIDATOR, validate: (v: unknown) => Number(v) > 0 || 'مبلغ باید بیشتر از صفر باشد' } },
     { label: 'شماره پیگیری / مرجع پرداخت', value: 'paymentRef', kind: 'textField', size: 12, component: TextFieldComp, ltr: true },
-    { label: 'تاریخ پرداخت (خالی = امروز)', value: 'paidAt', type: 'date', kind: 'textField', size: 12, component: JalaliDatePicker },
+    { label: 'زمان پرداخت', value: 'paidAt', type: 'date', kind: 'textField', size: 12, component: JalaliDatePicker, defaultToNow: true, includeTime: true },
 ]

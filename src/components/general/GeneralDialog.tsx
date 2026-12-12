@@ -14,7 +14,7 @@ import HighlightOffOutlinedIcon from '@mui/icons-material/HighlightOffOutlined'
 import { Box, Theme, useTheme } from '@mui/system'
 import Button from '@mui/material/Button'
 import { useForm } from 'react-hook-form'
-import { Dispatch, SetStateAction, useEffect, useMemo } from 'react'
+import { Dispatch, SetStateAction, useEffect, useMemo, useState } from 'react'
 import { usePostData } from '@hooks/usePostData'
 import { usePutData } from '@hooks/usePutData'
 import { SNACKBAR_SEVERITIES } from '@components/hoc/withSnackbar'
@@ -22,7 +22,7 @@ import { sizeConverter } from '@utility//sizeConverter'
 import { snackbarOpenType } from '@type/snackbarOpen.ts'
 import CustomCircularProgress from '@components/general/CustomCircularProgress'
 import { ResType } from '@type/resType.ts'
-import { formatDateString } from '@src/utility/dateConverter'
+import { formatDateString, formatLocalDateTime } from '@src/utility/dateConverter'
 import usePaymentListStore from '@src/store/paymentListStore'
 import { useDevice } from '@src/hooks/useDevice'
 import { Divider } from '@mui/material'
@@ -97,6 +97,15 @@ const GeneralDialog = ({
 
 
    const { addItem, editItem: editPyament } = usePaymentListStore()
+   const [initialValues] = useState(() => {
+      const provided = open === 'add' ? addDefaultValue : defaultValue
+      const values: Record<string, unknown> = open === 'add' ? { ...addDefaultValue } : {}
+      const now = formatLocalDateTime(new Date())
+      for (const item of conditionArray) {
+         if (item.defaultToNow) values[item.value] = provided?.[item.value] || now
+      }
+      return values
+   })
    const {
       getValues,
       clearErrors,
@@ -110,7 +119,7 @@ const GeneralDialog = ({
       reset,
       handleSubmit,
       formState: { errors },
-   } = useForm<Record<string, any>>({ defaultValues: open === 'add' ? addDefaultValue : undefined })
+   } = useForm<Record<string, any>>({ defaultValues: initialValues })
 
    const createItem = usePostData(createEndpoint ? createEndpoint : '')
    const editItem = usePutData(editEndpoint ? editEndpoint : '')

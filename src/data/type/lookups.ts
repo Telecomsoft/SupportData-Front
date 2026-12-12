@@ -37,7 +37,7 @@ export const VISIT_START_MODES: Option[] = [
 export const nameOf = (list: Option[], id?: number | null) => list.find((o) => o.id === id)?.name ?? ''
 
 // ─── Work tasks (SDConstants._TASKSTATE_*, _WORKMODE_*, _TASKLOG_*) ─────────────────────────────
-export const TASK_STATE = { DRAFT: 11, NEW: 1, ASSIGNED: 2, DONE: 12, FINISHED: 13 } as const
+export const TASK_STATE = { DRAFT: 11, NEW: 1, ASSIGNED: 2, DONE: 12, FINISHED: 13, CANCELLED: 3 } as const
 
 export const TASK_STATES: Option[] = [
     { id: TASK_STATE.DRAFT, name: 'پیش نویس' },
@@ -45,11 +45,11 @@ export const TASK_STATES: Option[] = [
     { id: TASK_STATE.ASSIGNED, name: 'ارجاع شده' },
     { id: TASK_STATE.DONE, name: 'انجام شده' },
     { id: TASK_STATE.FINISHED, name: 'اتمام' },
+    { id: TASK_STATE.CANCELLED, name: 'لغو شده' },
 ]
 
 export const TASK_HISTORY_STATES: Option[] = [
     ...TASK_STATES,
-    { id: 3, name: 'انصراف' },
     { id: 4, name: 'در حال انجام' },
     { id: 5, name: 'در انتظار قطعه' },
     { id: 6, name: 'منتظر آمادگی مشتری' },
@@ -82,7 +82,7 @@ export const isTaskAssignable = (state: number) => state === TASK_STATE.NEW || s
 type ChipColor = 'default' | 'primary' | 'secondary' | 'error' | 'info' | 'success' | 'warning'
 export const TASK_STATE_COLOR: Record<number, ChipColor> = {
     [TASK_STATE.DRAFT]: 'default', [TASK_STATE.NEW]: 'info', [TASK_STATE.ASSIGNED]: 'primary',
-    [TASK_STATE.DONE]: 'secondary', [TASK_STATE.FINISHED]: 'success',
+    [TASK_STATE.DONE]: 'secondary', [TASK_STATE.FINISHED]: 'success', [TASK_STATE.CANCELLED]: 'error',
 }
 
 // ─── Repairs (SDConstants._REPAIRSTATE_*) ───────────────────────────────────────────────────────
