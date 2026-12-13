@@ -1,5 +1,6 @@
 import Button from '@mui/material/Button'
 import Box from '@mui/material/Box'
+import { usePostQuery } from '@hooks/usePostQuery'
 import { TASK_STATE, TASK_STATES, TASK_TYPES } from '@src/data/type/lookups'
 import type { WorkTaskFilterState } from './WorkTaskFilterBar'
 
@@ -15,67 +16,88 @@ type Quick = {
     label: string
     states: () => Opt[]
     types?: () => Opt[]
-    clearTypes?: boolean // یعنی نوع باید خالی شود
+    clearTypes?: boolean
 }
+
 const OPEN_STATES = [TASK_STATE.DRAFT, TASK_STATE.NEW, TASK_STATE.ASSIGNED]
 
-const QUICKS: Quick[] = [
+
+export const QUICKS: Quick[] = [
     { key: 'breakdown', label: 'خرابی و نصب', states: () => byStateIds(OPEN_STATES), types: () => byNames(['نصب', 'خرابی']) },
     { key: 'periodic', label: 'بازدید دوره‌ای', states: () => byStateIds(OPEN_STATES), types: () => byNames(['بازدید دوره']) },
     { key: 'other', label: 'سایر', states: () => byStateIds(OPEN_STATES), types: () => byNames(['سایر']) },
+    { key: 'draft', label: 'پیش‌نویس', states: () => byStateIds([TASK_STATE.DRAFT]), clearTypes: true },
     { key: 'done', label: 'انجام شده', states: () => byStateIds([TASK_STATE.DONE]), clearTypes: true },
 ]
+
+/** the filter that is active when the page opens: the "خرابی و نصب" button */
+export const defaultQuickFilter = (base: WorkTaskFilterState): WorkTaskFilterState => {
+    const q = QUICKS[0]
+    return { ...base, states: q.states(), types: q.types ? q.types() : base.types }
+}
 
 const sameIds = (a: Opt[], b: Opt[]) =>
     a.length === b.length && a.every((x) => b.some((y) => y.id === x.id))
 
 type Props = {
     value: WorkTaskFilterState
+    /** the filter body of the list (without paging), so the counts follow every other filter of the page */
+    countFilter: Record<string, unknown>
     onChange: (next: WorkTaskFilterState) => void
 }
 
-const WorkTaskQuickFilters = ({ value, onChange }: Props) => {
+const WorkTaskQuickFilters = ({ value, countFilter, onChange }: Props) => {
+    // one request for all the buttons; it runs again when any other filter changes
+    const body = {
+        filter: countFilter,
+        groups: QUICKS.map((q) => ({
+            key: q.key,
+            states: q.states().map((s) => s.id),
+            types: q.types ? q.types().map((t) => t.id) : [],
+        })),
+    }
+    const counts = usePostQuery<Record<string, number>>('api/WorkTask/QuickCounts', 'worktask-quick-counts', body)
+    const numbers = counts.data?.value
+
     const isActive = (q: Quick) =>
         sameIds(value.states, q.states()) &&
         (q.types ? sameIds(value.types, q.types()) : q.clearTypes ? value.types.length === 0 : true)
 
     const apply = (q: Quick) => {
         if (isActive(q)) {
-            // کلیک دوباره = برداشتن فیلتر سریع
             onChange({ ...value, states: [], types: q.types ? [] : value.types })
             return
         }
-        onChange({
-            ...value,
-            states: q.states(),
-            types: q.types ? q.types() : q.clearTypes ? [] : value.types,
-        })
+        onChange({ ...value, states: q.states(), types: q.types ? q.types() : q.clearTypes ? [] : value.types })
     }
 
     return (
-        <Box
-            sx={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 1,
-                flex: 1,
-                minWidth: 0,
-                overflowX: 'auto',
-                py: 0.5,
-                '&::-webkit-scrollbar': { display: 'none' },
-            }}
-        >
-            {QUICKS.map((q) => (
-                <Button
-                    key={q.key}
-                    size="small"
-                    variant={isActive(q) ? 'contained' : 'outlined'}
-                    onClick={() => apply(q)}
-                    sx={{ whiteSpace: 'nowrap', flexShrink: 0, borderRadius: 999, px: 2, minHeight: 36 }}
-                >
-                    {q.label}
-                </Button>
-            ))}
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flex: 1, minWidth: 0, overflowX: 'auto', py: 0.5, '&::-webkit-scrollbar': { display: 'none' } }}>
+            {QUICKS.map((q) => {
+                const n = numbers?.[q.key]
+                return (
+                    <Button
+                        key={q.key}
+                        size="small"
+                        variant={isActive(q) ? 'contained' : 'outlined'}
+                        onClick={() => apply(q)}
+                        sx={{ whiteSpace: 'nowrap', flexShrink: 0, borderRadius: 999, px: 2, minHeight: 36 }}
+                    >
+                        {q.label}
+                        {n !== undefined && (
+                            <Box
+                                component="span"
+                                sx={{
+                                    ml: 1, minWidth: 22, px: 0.75, borderRadius: 999, fontSize: 12, lineHeight: '20px',
+                                    bgcolor: isActive(q) ? 'rgba(255,255,255,0.25)' : 'action.selected',
+                                }}
+                            >
+                                {n.toLocaleString('fa-IR')}
+                            </Box>
+                        )}
+                    </Button>
+                )
+            })}
         </Box>
     )
 }

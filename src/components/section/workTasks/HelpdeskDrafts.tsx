@@ -231,33 +231,48 @@ export default function HelpdeskDrafts({ review, version, show, setShow, loadOnM
 
     return <>
         {/* ───────── Status header ───────── */}
-        <Paper variant="outlined" dir="rtl" sx={{ p: compact ? 1 : { xs: 1.25, sm: 1.5 }, mb: compact ? 0 : 1, borderRadius: radius.card, minWidth: 0 }}>
-            <Stack direction={{ xs: 'column', md: 'row' }} alignItems={{ xs: 'stretch', md: 'center' }} gap={{ xs: 1, md: 2 }}>
+      
+        <>
+              {/* ───────── Status header: دو کادر جدا ───────── */}
+        <Stack
+            dir="rtl"
+            direction={{ xs: 'column', md: 'row' }}
+            alignItems="stretch"
+            gap={1}
+            sx={{ mb: compact ? 0 : 1, minWidth: 0 }}
+        >
+            {/* کادر ۱ (سمت راست): دکمه‌های جدید */}
+            {extra && (
+                <Paper
+                    variant="outlined"
+                    sx={{
+                        flex: 1,
+                        minWidth: 0,
+                        display: 'flex',
+                        alignItems: 'center',
+                        p: compact ? 1 : { xs: 1.25, sm: 1.5 },
+                        borderRadius: radius.card,
+                    }}
+                >
+                    {extra}
+                </Paper>
+            )}
 
-                {/* قسمت ۱ (سمت راست): دکمه‌های جدید */}
-                {extra && (
-                    <Box
-                        sx={{
-                            flex: 1,
-                            minWidth: 0,
-                            display: 'flex',
-                            alignItems: 'center',
-                            // خط جداکننده بین دو قسمت (فقط دسکتاپ)
-                            borderInlineEnd: { md: 1 },
-                            borderColor: { md: 'divider' },
-                            pe: { md: 2 },
-                        }}
-                    >
-                        {extra}
-                    </Box>
-                )}
-
-                {/* قسمت ۲ (سمت چپ): میز خدمت + پیش‌نویس‌ها + ورود به بانک */}
+            {/* کادر ۲ (سمت چپ): میز خدمت + پیش‌نویس‌ها + ورود به بانک */}
+            <Paper
+                variant="outlined"
+                sx={{
+                    minWidth: 0,
+                    flexShrink: 0,
+                    p: compact ? 1 : { xs: 1.25, sm: 1.5 },
+                    borderRadius: radius.card,
+                }}
+            >
                 <Stack
                     direction={{ xs: 'column', sm: 'row' }}
                     alignItems={{ xs: 'stretch', sm: 'center' }}
                     gap={{ xs: 1, sm: 2 }}
-                    sx={{ minWidth: 0, flexShrink: 0 }}
+                    sx={{ height: '100%' }}
                 >
                     <Stack direction="row" alignItems="center" gap={1.25} sx={{ minWidth: 0 }}>
                         <AccountBalanceOutlined color="primary" aria-hidden />
@@ -283,9 +298,16 @@ export default function HelpdeskDrafts({ review, version, show, setShow, loadOnM
                         {!active && !problem && status.data && <Button variant="contained" sx={{ fontSize: { xs: '0.8rem', sm: '1rem' } }} onClick={start}>{DRAFT_TEXT.login}</Button>}
                     </Stack>
                 </Stack>
-            </Stack>
-            {problem && <Alert sx={{ mt: 1, ...alertSx }} severity="warning" action={status.isError && <Button color="inherit" onClick={() => void status.refetch()}>{DRAFT_TEXT.retry}</Button>}>{problem}</Alert>}
-        </Paper>
+            </Paper>
+        </Stack>
+
+        {/* پیام خطا زیر هر دو کادر، تمام عرض */}
+        {problem && (
+            <Alert sx={{ mb: 1, ...alertSx }} severity="warning" action={status.isError && <Button color="inherit" onClick={() => void status.refetch()}>{DRAFT_TEXT.retry}</Button>}>
+                {problem}
+            </Alert>
+        )}
+        </>
 
         {/* ───────── Drafts dialog / sheet ───────── */}
         <Dialog
