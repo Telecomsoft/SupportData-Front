@@ -3,8 +3,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import Grid from '@mui/material/Grid2'
 import { Box, Button, Fab, IconButton, Tooltip, Typography } from '@mui/material'
 import { ReactNode, useEffect, useMemo, useRef, useState } from 'react'
-import { BranchKiosksContext } from '@components/section/workTasks/KioskSearchField'
-import HelpdeskDrafts, { type BankDraft } from '@components/section/workTasks/HelpdeskDrafts'
+import HelpdeskConnection from '@components/section/workTasks/HelpdeskConnection'
 import AddIcon from '@mui/icons-material/Add'
 import EditIcon from '@mui/icons-material/Edit'
 import OpenInNewIcon from '@mui/icons-material/OpenInNew'
@@ -62,9 +61,6 @@ function WorkTasksList({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
     const [clearSelectionKey, setClearSelectionKey] = useState<null | undefined>(undefined)
     const selectedID = selectedIDs.length === 1 ? selectedIDs[0] : undefined   // view / edit work on exactly one row
     const rowCache = useRef(new Map<number, any>())                            // every row seen, so a selected row from another page is still known
-    const [draft, setDraft] = useState<BankDraft>()
-    const [showDrafts, setShowDrafts] = useState(false)
-    const [draftVersion, setDraftVersion] = useState(0)
     const [adding, setAdding] = useState(false)
     const catalog = useWorkTaskCatalog(adding && !isCustomer)
     const [mobileItems, setMobileItems] = useState<any[]>([])
@@ -129,7 +125,7 @@ function WorkTasksList({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
     const canEditSelected = !isCustomer && canEditTask && !!selectedRow && !selectedRow.isLocked && (!isTaskClosed(selectedRow.state) || canEditClosed)
 
     const taskTypeOptions = isCustomer ? CUSTOMER_TASK_TYPES : TASK_TYPES
-    const createForm = buildWorkTaskCreateForm({ isMobile, isCustomer, canAssign: canAssignWorkTask(TASK_STATE.NEW, stateRules, canPerform), isBankRequest: !!draft })
+    const createForm = buildWorkTaskCreateForm({ isMobile, isCustomer, canAssign: canAssignWorkTask(TASK_STATE.NEW, stateRules, canPerform) })
     // two lines in one cell: the main value and a small second one
     const two = (top: ReactNode, bottom?: ReactNode, ltr = false) => (
         <Box sx={{ lineHeight: 1.25, py: 0.25, minWidth: 0 }}>
@@ -214,7 +210,7 @@ function WorkTasksList({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
 
     return (
         <Grid container size={12} sx={{ position: 'relative', height: isMobile ? '100dvh' : 'auto', overflow: isMobile ? 'hidden' : 'visible', }}>
-            {canCreate && canPerform(111) && !isCustomer && !isContractor && <Grid size={12}><HelpdeskDrafts show={showDrafts} setShow={setShowDrafts} version={draftVersion} review={d => { setDraft(d); setAdding(true) }} /></Grid>}
+            {canCreate && canPerform(111) && !isCustomer && !isContractor && <Grid size={12}><HelpdeskConnection /></Grid>}
             {isLoading ? (
                 <Grid sx={{ m: 'auto', mt: isMobile ? '50%' : '20%', }}><CustomCircularProgress thickness={2} size={60} /></Grid>
             ) : isMobile ? (
@@ -273,14 +269,14 @@ function WorkTasksList({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
                 </Box>
             )}
 
-            {adding && (<BranchKiosksContext.Provider value={draft?.kiosks}>
+            {adding && (
                 <GeneralDialog
                     open="add"
-                    title={draft ? `بررسی درخواست ${draft.ticketCode}` : "ثبت دستورکار"}
+                    title="ثبت دستورکار"
                     width={sizeConverter(680, 'width')}
-                    close={() => { setAdding(false); if (draft) setShowDrafts(true); setDraft(undefined) }}
+                    close={() => setAdding(false)}
                     array={createForm}
-                    createEndpoint={draft ? `api/WorkTask/AddWorkTask?helpdeskDraftId=${draft.id}` : "api/WorkTask/AddWorkTask"}
+                    createEndpoint="api/WorkTask/AddWorkTask"
                     autoCompleteOption={{
                         workTaskType: taskTypeOptions,
                         state: TASK_STATES.filter(o => o.id === TASK_STATE.DRAFT || o.id === TASK_STATE.NEW),
@@ -288,7 +284,7 @@ function WorkTasksList({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
                         customerID: lookups.options.customerID,
                         assignment: lookups.options.assignedToID,
                     }}
-                    addDefaultValue={{ ...(draft ? { kiosk: draft.kiosks?.length === 1 ? draft.kiosks[0] : null, reportedIssue: draft.reportedIssue, description: draft.description, reportedAt: draft.reportedAt } : {}), workTaskType: taskTypeOptions.find((o) => o.id === 1002), state: TASK_STATES.find(o => o.id === TASK_STATE.NEW) }}
+                    addDefaultValue={{ workTaskType: taskTypeOptions.find((o) => o.id === 1002), state: TASK_STATES.find(o => o.id === TASK_STATE.NEW) }}
                     sendFinalData
                     apiValueGetter={((data: any) => {
                         const payload: Record<string, unknown> = buildPayload(createForm, data, {})
@@ -300,10 +296,9 @@ function WorkTasksList({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
                         const { assignment, ...fields } = payload
                         return { ...fields, ...assigneePayload(fields.state === TASK_STATE.DRAFT ? null : assignment as TaskAssignee) }
                     }) as any}
-                    wrapperFunc={(created) => { if (draft) { setShowDrafts(false); setDraftVersion(v => v + 1) }; list.refetch(); if (created?.id) open(created.id) }}
+                    wrapperFunc={(created) => { list.refetch(); if (created?.id) open(created.id) }}
                     snackbarOpen={snackbarOpen}
                 />
-            </BranchKiosksContext.Provider>
             )}
         </Grid>
     )

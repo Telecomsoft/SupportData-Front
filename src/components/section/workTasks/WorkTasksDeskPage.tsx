@@ -9,31 +9,22 @@ import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline'
 import PersonOffOutlinedIcon from '@mui/icons-material/PersonOffOutlined'
 import WarningAmberRoundedIcon from '@mui/icons-material/WarningAmberRounded'
 import ArrowBackIosNewRoundedIcon from '@mui/icons-material/ArrowBackIosNewRounded'
-import HelpdeskDrafts, { type BankDraft } from '@components/section/workTasks/HelpdeskDrafts'
-import { DRAFT_TEXT } from '@src/data/type/helpdeskDraft'
-import { useWorkTaskCatalog } from '@components/section/workTasks/WorkTaskDetailsForm'
 import WorkTaskBulkBar from '@components/section/workTasks/WorkTaskBulkBar'
 import WorkTaskDeskRow, { type WorkTaskDeskTask } from '@components/section/workTasks/WorkTaskDeskRow'
-import { BranchKiosksContext } from '@components/section/workTasks/KioskSearchField'
-import GeneralDialog from '@components/general/GeneralDialog'
-import { assigneePayload, type TaskAssignee } from '@src/data/type/workTaskAssignment'
-import { canAssignWorkTask, useWorkTaskTransitions } from '@hooks/useWorkTaskTransitions'
 import { useWorkTaskLookups } from '@hooks/useWorkTaskLookups'
 import { useWorkTaskPdf } from '@hooks/useWorkTaskPdf'
 import { usePostQuery } from '@hooks/usePostQuery'
 import { useDevice } from '@hooks/useDevice'
 import { useAccessCheck } from '@utility/accessCheck'
 import { useUserScope } from '@hooks/useUserScope'
-import { buildWorkTaskCreateForm } from '@src/data/dialogArrays/workTaskForm'
-import { TASK_STATE, TASK_TYPES } from '@src/data/type/lookups'
+import HelpdeskConnection from '@components/section/workTasks/HelpdeskConnection'
+import { TASK_STATE } from '@src/data/type/lookups'
 import {
     WORK_TASK_DESK_TEXT as text,
     type WorkTaskDeskLane as Lane,
     type WorkTaskDeskSearch,
 } from '@src/data/type/workTaskDesk'
-import { buildPayload } from '@utility/buildPayload'
 import { num } from '@components/section/statements/statementFormat'
-import { sizeConverter } from '@utility/sizeConverter'
 import type { snackbarOpenType } from '@type/snackbarOpen'
 
 const PAGE_SIZE = 12
@@ -159,14 +150,8 @@ export default function WorkTasksDeskPage({
     const { canPerform } = useAccessCheck()
     const { isMobile } = useDevice()
     const lookups = useWorkTaskLookups()
-    const stateRules = useWorkTaskTransitions()
     const { print: printTask, printingID, printMany, printingMany } = useWorkTaskPdf(snackbarOpen)
     const [selectedIDs, setSelectedIDs] = useState<number[]>([])
-    const [showDrafts, setShowDrafts] = useState(false)
-    const [draftVersion, setDraftVersion] = useState(0)
-    const [draft, setDraft] = useState<BankDraft | null>(null)
-    const [adding, setAdding] = useState(false)
-    const catalog = useWorkTaskCatalog(adding)
     const bulkBarRef = useRef<HTMLDivElement>(null)
 
     const updateSearch = useCallback((patch: Partial<WorkTaskDeskSearch>, replace = true) => {
@@ -199,10 +184,6 @@ export default function WorkTasksDeskPage({
     const tasks = usePostQuery<WorkTaskPage>('api/WorkTask/ListWorkTasks', 'desk-worktasks', body, LIVE)
     const canSeeBankDesk = canPerform(201) && canPerform(111) && !isCustomer && !isContractor
     const canPrint = canPerform(115)
-    const createForm = useMemo(
-        () => buildWorkTaskCreateForm({ isMobile, isCustomer: false, canAssign: canAssignWorkTask(TASK_STATE.NEW, stateRules, canPerform), isBankRequest: true }),
-        [isMobile, canPerform, stateRules],
-    )
     const items = useMemo(() => tasks.data?.value?.items ?? [], [tasks.data?.value?.items])
     const total = tasks.data?.value?.total ?? 0
     const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE))
@@ -376,17 +357,7 @@ export default function WorkTasksDeskPage({
 
                 {canSeeBankDesk && (
                     <Box sx={{ mb: isMobile ? 0.9 : 1.25, flexShrink: 0 }}>
-                        <HelpdeskDrafts
-                            show={showDrafts}
-                            setShow={setShowDrafts}
-                            version={draftVersion}
-                            loadOnMount
-                            compact
-                            review={(selectedDraft) => {
-                                setDraft(selectedDraft)
-                                setAdding(true)
-                            }}
-                        />
+                        <HelpdeskConnection compact />
                     </Box>
                 )}
 
@@ -619,55 +590,6 @@ export default function WorkTasksDeskPage({
                     </Stack> */}
                 </Paper>
 
-                {adding && draft && (
-                    <BranchKiosksContext.Provider value={draft.kiosks}>
-                        <GeneralDialog
-                            open="add"
-                            title={DRAFT_TEXT.reviewRequest(draft.ticketCode)}
-                            width={sizeConverter(680, 'width')}
-                            close={() => {
-                                setAdding(false)
-                                setShowDrafts(true)
-                                setDraft(null)
-                            }}
-                            array={createForm}
-                            createEndpoint={`api/WorkTask/AddWorkTask?helpdeskDraftId=${draft.id}`}
-                            autoCompleteOption={{
-                                workTaskType: TASK_TYPES,
-                                errorIDs: (catalog.data?.value?.errors ?? []).map(e => ({ id: e.id, name: `${e.code} — ${e.title ?? ''}` })),
-                                customerID: lookups.options.customerID,
-                                assignment: lookups.options.assignedToID,
-                            }}
-                            addDefaultValue={{
-                                ...(draft.kiosks?.length === 1 ? { kiosk: draft.kiosks[0] } : {}),
-                                reportedIssue: draft.reportedIssue,
-                                description: draft.description,
-                                reportedAt: draft.reportedAt,
-                                workTaskType: TASK_TYPES.find((option) => option.id === 1002),
-                            }}
-                            sendFinalData
-                            apiValueGetter={(data: Record<string, unknown>) => {
-                                const payload: Record<string, unknown> = buildPayload(createForm, data, {})
-                                delete payload.kiosk
-                                const kiosk = data.kiosk
-                                if (typeof kiosk === 'object' && kiosk !== null && 'id' in kiosk && kiosk.id) {
-                                    payload.kioskID = kiosk.id
-                                }
-                                if (!payload.reportedAt) delete payload.reportedAt
-                                const { assignment, ...fields } = payload
-                                return { ...fields, ...assigneePayload(assignment as TaskAssignee) }
-                            }}
-                            wrapperFunc={(created) => {
-                                setAdding(false)
-                                setDraft(null)
-                                setDraftVersion((version) => version + 1)
-                                refresh()
-                                if (created?.id) openTask(created.id)
-                            }}
-                            snackbarOpen={snackbarOpen}
-                        />
-                    </BranchKiosksContext.Provider>
-                )}
             </Box>
         </Box>
     )

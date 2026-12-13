@@ -8,13 +8,13 @@ import { REQUIRED_VALIDATOR } from '@src/data/validators/validators'
 import WorkTaskAssigneeField from '@components/section/workTasks/WorkTaskAssigneePicker'
 import { TASK_STATE } from '@src/data/type/lookups'
 
-type Opts = { isMobile: boolean; isCustomer?: boolean; canAssign?: boolean; isBankRequest?: boolean }
+type Opts = { isMobile: boolean; isCustomer?: boolean; canAssign?: boolean }
 
 /**
  * Registering a task (POST api/WorkTask/AddWorkTask). Only what the person reporting knows: the rest
  * (diagnosis, costs...) is filled in later, on the task's own page, with the edit form and the details form.
  */
-export const buildWorkTaskCreateForm = ({ isMobile, isCustomer, canAssign, isBankRequest }: Opts): DialogArrayType[] => {
+export const buildWorkTaskCreateForm = ({ isMobile, isCustomer, canAssign }: Opts): DialogArrayType[] => {
     const half = isMobile ? 12 : 5.9
 
     return [
@@ -22,7 +22,7 @@ export const buildWorkTaskCreateForm = ({ isMobile, isCustomer, canAssign, isBan
         { label: 'کیوسک (سریال، کد/نام شعبه، شهر، مشتری ...)', value: 'kiosk', kind: 'custom', size: 12, component: KioskSearchField, helperText: 'برای خرابی و بازدید الزامی است' },
         { label: 'نوع دستورکار', value: 'workTaskType', kind: 'combo', type: 'choice', size: half, component: AutoCompleteComp, validators: { ...REQUIRED_VALIDATOR } },
         ...(isCustomer ? [] : [
-            ...(!isBankRequest ? [{ label: 'وضعیت', value: 'state', kind: 'combo', type: 'choice', emptyValue: TASK_STATE.NEW, size: half, component: AutoCompleteComp } as DialogArrayType] : []),
+            { label: 'وضعیت', value: 'state', kind: 'combo', type: 'choice', emptyValue: TASK_STATE.NEW, size: half, component: AutoCompleteComp } as DialogArrayType,
             { label: 'مشکل گزارش شده از فهرست خطاها', value: 'errorIDs', autocompleteType: 'multiple', type: 'multiple', kind: 'combo', size: 12, component: AutoCompleteComp } as DialogArrayType,
             { label: 'مشتری (فقط وقتی کیوسک ندارد)', value: 'customerID', kind: 'combo', type: 'choice', size: half, component: AutoCompleteComp } as DialogArrayType,
             { label: 'زمان گزارش', value: 'reportedAt', type: 'date', kind: 'textField', size: half, component: JalaliDatePicker, defaultToNow: true, includeTime: true } as DialogArrayType,
