@@ -10,7 +10,7 @@ const packageJson = JSON.parse(fs.readFileSync(path.resolve(__dirname, 'package.
 
 // https://vitejs.dev/config/
 export default defineConfig({
-  base: './',
+  base: '/',
   optimizeDeps: {
     include: ['react-multi-date-picker','jalali-moment'],
   },
