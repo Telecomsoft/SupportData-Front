@@ -1,8 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { createFileRoute } from '@tanstack/react-router'
 import Grid from '@mui/material/Grid2'
-import { Box, Button, Fab, IconButton, Tooltip, Typography } from '@mui/material'
-import { ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { Box, Button, Fab, IconButton, Paper, Stack, Tooltip, Typography } from '@mui/material'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import HelpdeskConnection from '@components/section/workTasks/HelpdeskConnection'
 import AddIcon from '@mui/icons-material/Add'
 import EditIcon from '@mui/icons-material/Edit'
@@ -36,6 +36,8 @@ import WorkTaskBulkBar from '@components/section/workTasks/WorkTaskBulkBar'
 import WorkTaskStepButton from '@components/section/workTasks/WorkTaskStepButton'
 import TextFieldComp from '@components/general/hookFromInputs/TextFieldComp'
 import WorkTaskFilterBar, { EMPTY_WORKTASK_FILTER, WorkTaskFilterState } from '@components/section/workTasks/WorkTaskFilterBar'
+import Chip from '@mui/material/Chip'
+import WorkTaskQuickFilters, { defaultQuickFilter } from '@components/section/workTasks/WorkTaskQuickFilters'
 
 export const Route = createFileRoute('/(workTasks)/workTasksList')({
     component: withSnackbar(WorkTasksList),
@@ -43,6 +45,18 @@ export const Route = createFileRoute('/(workTasks)/workTasksList')({
 })
 
 const PAGE_SIZE = 50
+// the delay: a finished task has its delayDays; an open overdue one is counted from the deadline until now
+const delayText = (r: any) => {
+    if (r.delayDays) return `${num(r.delayDays)} روز`
+    if (r.isOverdue && r.dueAt) {
+        const hours = Math.floor((Date.now() - new Date(r.dueAt).getTime()) / 3600000)
+        return hours >= 24 ? `${num(Math.floor(hours / 24))} روز` : `${num(Math.max(hours, 1))} ساعت`
+    }
+    return ''
+}
+// warranty at the time the problem was reported
+const hasWarranty = (r: any) =>
+    !!r.kioskWarrantyEndDate && !!r.reportedAt && new Date(r.kioskWarrantyEndDate) >= new Date(r.reportedAt)
 
 function WorkTasksList({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
     const { isMobile } = useDevice()
@@ -55,7 +69,7 @@ function WorkTasksList({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
     const canEditClosed = canPerform(207)             // editing a finished / cancelled / approved task
     const canPrint = canPerform(115)                  // "Reports": the printed form (GET api/Report/WorkTaskPdf) needs it
 
-    const [filter, setFilter] = useState<WorkTaskFilterState>(EMPTY_WORKTASK_FILTER)
+    const [filter, setFilter] = useState<WorkTaskFilterState>(() => defaultQuickFilter(EMPTY_WORKTASK_FILTER))
     const [serverCtrl, setServerCtrl] = useState<ServerCtrDataType | null>(null)   // the grid's search text and page
     const [selectedIDs, setSelectedIDs] = useState<number[]>([])         // the ticked rows (they survive a page change)
     const [clearSelectionKey, setClearSelectionKey] = useState<null | undefined>(undefined)
@@ -65,6 +79,8 @@ function WorkTasksList({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
     const catalog = useWorkTaskCatalog(adding && !isCustomer)
     const [mobileItems, setMobileItems] = useState<any[]>([])
     const [mobileSearch, setMobileSearch] = useState('')
+
+
 
     const page = serverCtrl?.currentPage ?? 1
     // The server pages and filters: this is the exact body of POST api/WorkTask/ListWorkTasks (WorkTaskFilter)
@@ -84,6 +100,20 @@ function WorkTasksList({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
         index: (page - 1) * PAGE_SIZE,
         number: PAGE_SIZE,
     }), [serverCtrl?.globalFilter, filter, page])
+
+    const countFilter = useMemo(() => ({
+        customerID: body.customerID,
+        cityID: body.cityID,
+        assignedToID: body.assignedToID,
+        kioskSerial: body.kioskSerial,
+        branchCode: body.branchCode,
+        branchName: body.branchName,
+        reportedFrom: body.reportedFrom,
+        reportedTo: body.reportedTo,
+        overdueOnly: body.overdueOnly,
+        text: body.text,
+    }), [body.customerID, body.cityID, body.assignedToID, body.kioskSerial, body.branchCode, body.branchName,
+    body.reportedFrom, body.reportedTo, body.overdueOnly, body.text])
 
     const list = usePostQuery<{ items: any[]; total: number }>('api/WorkTask/ListWorkTasks', 'list-worktasks', body)
     const items = list.data?.value?.items ?? []
@@ -126,83 +156,81 @@ function WorkTasksList({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
 
     const taskTypeOptions = isCustomer ? CUSTOMER_TASK_TYPES : TASK_TYPES
     const createForm = buildWorkTaskCreateForm({ isMobile, isCustomer, canAssign: canAssignWorkTask(TASK_STATE.NEW, stateRules, canPerform) })
-    // two lines in one cell: the main value and a small second one
-    const two = (top: ReactNode, bottom?: ReactNode, ltr = false) => (
-        <Box sx={{ lineHeight: 1.25, py: 0.25, minWidth: 0 }}>
-            <Typography variant="body2" noWrap dir={ltr ? 'ltr' : undefined} sx={{ textAlign: 'start' }}>{top}</Typography>
-            {bottom ? <Typography variant="caption" color="text.secondary" noWrap display="block">{bottom}</Typography> : null}
-        </Box>
-    )
-    const yes = (ok: boolean, label: string) => <Typography variant="caption" display="block" noWrap color={ok ? 'success.main' : 'text.secondary'}>{label}: {ok ? 'بله' : 'خیر'}</Typography>
 
     // the columns that used to be 14 are 8: related values share a cell (they are still searched and sorted as one text)
-    const columns: TelecomColumnsType[] = [
+      const columns: TelecomColumnsType[] = [
+        { field: 'id', headerName: 'کد', width: sizeConverter(80, 'width'), renderCell: (p) => <Typography variant="body2">#{p.row.id}</Typography> },
         {
-            field: 'id', headerName: 'دستورکار', width: sizeConverter(110, 'width'),
-            valueGetter: (r) => `${r.id} ${r.typeName ?? ''}`,
-            renderCell: (p) => two(`#${p.row.id}`, p.row.typeName),
+            field: 'kioskSerial', headerName: 'سریال', width: sizeConverter(130, 'width'),
+            renderCell: (p) => <Typography variant="body2" noWrap dir="ltr">{p.row.kioskSerial ?? '-'}</Typography>,
+        },
+        { field: 'typeName', headerName: 'نوع فعالیت', width: sizeConverter(130, 'width') },
+        {
+            field: 'stateName', headerName: 'وضعیت', width: sizeConverter(140, 'width'),
+            renderCell: (p) => <WorkTaskStateChip task={p.row} />,
+        },
+        ...(isCustomer ? [] : [{
+            field: 'contractorName', headerName: 'نام پیمانکار', width: sizeConverter(150, 'width'),
+            renderCell: (p) => <Typography variant="body2" noWrap>{p.row.contractorName ?? '-'}</Typography>,
+        } as TelecomColumnsType]),
+        {
+            field: 'reportedAt', headerName: 'تاریخ و ساعت اعلام', width: sizeConverter(160, 'width'),
+            valueGetter: (r) => (r.reportedAt ? dateFn(r.reportedAt) : ''),
+            renderCell: (p) => <Typography variant="body2" noWrap>{p.row.reportedAt ? dateFn(p.row.reportedAt) : ''}</Typography>,
+        },
+        { field: 'reportedIssue', headerName: 'مشکل اعلامی', width: sizeConverter(240, 'width') },
+        {
+            field: 'dueAt', headerName: 'مهلت انجام', width: sizeConverter(160, 'width'),
+            valueGetter: (r) => (r.dueAt ? dateFn(r.dueAt) : ''),
+            renderCell: (p) => <Typography variant="body2" noWrap>{p.row.dueAt ? dateFn(p.row.dueAt) : '-'}</Typography>,
         },
         {
-            field: 'stateName', headerName: 'وضعیت', width: sizeConverter(150, 'width'),
+            field: 'delay', headerName: 'زمان دیرکرد', width: sizeConverter(110, 'width'),
+            valueGetter: (r) => delayText(r),
+            renderCell: (p) => {
+                const t = delayText(p.row)
+                return t ? <Typography variant="body2" color="error" noWrap>{t}</Typography> : <Typography variant="body2" color="text.secondary">-</Typography>
+            },
+        },
+        {
+            // کد و نام شعبه دو فیلد جدا هستند و این‌جا کنار هم نمایش داده می‌شوند
+            field: 'branchName', headerName: 'نام و کد شعبه', width: sizeConverter(200, 'width'),
+            valueGetter: (r) => `${r.branchCode ?? ''} ${r.branchName ?? ''}`,
             renderCell: (p) => (
-                <Box sx={{ lineHeight: 1.25 }}>
-                    <WorkTaskStateChip task={p.row} />
-                    {p.row.isOverdue || p.row.delayDays ? (
-                        <Typography variant="caption" color="error" display="block" noWrap>
-                            {p.row.isOverdue ? 'دیرکرد' : ''}{p.row.delayDays ? ` ${num(p.row.delayDays)} روز تاخیر` : ''}
-                        </Typography>
-                    ) : null}
-                </Box>
+                <Typography variant="body2" noWrap>
+                    {[p.row.branchCode, p.row.branchName].filter(Boolean).join(' - ') || '-'}
+                </Typography>
             ),
         },
         {
-            field: 'kioskSerial', headerName: isCustomer ? 'کیوسک' : 'کیوسک / مشتری', width: sizeConverter(190, 'width'),
-            valueGetter: (r) => `${r.kioskSerial ?? ''} ${r.customerName ?? ''} ${r.branchName ?? ''}`,
-            renderCell: (p) => two(p.row.kioskSerial ?? '-', isCustomer ? p.row.branchName : p.row.customerName, true),
-        },
-        ...(isCustomer ? [] : [{
-            field: 'assignedToName', headerName: 'ارجاع‌شده به / پیمانکار', width: sizeConverter(170, 'width'),
-            valueGetter: (r) => `${r.assignedToName ?? ''} ${r.contractorName ?? ''}`,
-            renderCell: (p) => two(p.row.assignedToName ?? '-', p.row.contractorName ? `پیمانکار: ${p.row.contractorName}` : ''),
-        } as TelecomColumnsType]),
-        {
-            field: 'reportedAt', headerName: 'گزارش / مهلت', width: sizeConverter(160, 'width'),
-            valueGetter: (r) => `${r.reportedAt ? dateFn(r.reportedAt) : ''} ${r.dueAt ? dateFn(r.dueAt) : ''}`,
-            renderCell: (p) => two(p.row.reportedAt ? dateFn(p.row.reportedAt) : '', p.row.dueAt ? `مهلت: ${dateFn(p.row.dueAt)}` : ''),
+            field: 'warranty', headerName: 'گارانتی', width: sizeConverter(100, 'width'),
+            valueGetter: (r) => (hasWarranty(r) ? 'دارد' : 'ندارد'),
+            renderCell: (p) => <Chip size="small" variant="outlined" color={hasWarranty(p.row) ? 'success' : 'default'} label={hasWarranty(p.row) ? 'دارد' : 'ندارد'} />,
         },
         {
-            field: 'finishedAt', headerName: 'زمان اتمام', width: sizeConverter(150, 'width'),
-            valueGetter: (r) => (r.finishedAt ? dateFn(r.finishedAt) : ''),
-            renderCell: (p) => two(p.row.finishedAt ? dateFn(p.row.finishedAt) : ''),
+            field: 'numberOfVisits', headerName: 'تعداد مراجعه', width: sizeConverter(100, 'width'),
+            renderCell: (p) => <Typography variant="body2">{num(p.row.numberOfVisits ?? 0)}</Typography>,
         },
-        {
-            field: 'serviceFormReceived', headerName: 'فرم / پرداخت', width: sizeConverter(120, 'width'),
-            valueGetter: (r) => `${r.serviceFormReceived ? 'فرم دریافت شده' : 'فرم نشده'} ${r.isPaid ? 'پرداخت شده' : 'پرداخت نشده'}`,
-            renderCell: (p) => <Box sx={{ lineHeight: 1.25 }}>{yes(!!p.row.serviceFormReceived, 'فرم')}{yes(!!p.row.isPaid, 'پرداخت')}</Box>,
-        },
-        { field: 'reportedIssue', headerName: 'شرح مشکل', width: sizeConverter(240, 'width') },
-        // all the row's buttons in one column, pinned to the left edge so it stays in view when the table scrolls
+        // all the row's buttons in one column, pinned to the edge so it stays in view when the table scrolls
         {
             field: 'actions', headerName: 'عملیات', width: sizeConverter(isCustomer ? 80 : 230, 'width'), sortLock: true,
-            renderCell: (p: { row: Record<string, any> }) => {
-                return (
-                    <Grid container alignItems="center" justifyContent="center" wrap="nowrap" gap={0.25}>
-                        {!isCustomer && <WorkTaskStepButton task={p.row} snackbarOpen={snackbarOpen} onDone={() => list.refetch()} />}
-                        <Tooltip title="مشاهده">
-                            <IconButton size="small" color="primary" onClick={(e) => { e.stopPropagation(); open(p.row.id) }}><OpenInNewIcon fontSize="small" /></IconButton>
+            renderCell: (p: { row: Record<string, any> }) => (
+                <Grid container alignItems="center" justifyContent="center" wrap="nowrap" gap={0.25}>
+                    {!isCustomer && <WorkTaskStepButton task={p.row} snackbarOpen={snackbarOpen} onDone={() => list.refetch()} />}
+                    <Tooltip title="مشاهده">
+                        <IconButton size="small" color="primary" onClick={(e) => { e.stopPropagation(); open(p.row.id) }}><OpenInNewIcon fontSize="small" /></IconButton>
+                    </Tooltip>
+                    {canPrint && (
+                        <Tooltip title="چاپ فرم">
+                            <span>
+                                <IconButton size="small" color="primary" disabled={printingID !== null} onClick={(e) => { e.stopPropagation(); printTask(p.row.id) }}>
+                                    {printingID === p.row.id ? <CustomCircularProgress thickness={3} size={18} /> : <PrintIcon fontSize="small" />}
+                                </IconButton>
+                            </span>
                         </Tooltip>
-                        {canPrint && (
-                            <Tooltip title="چاپ فرم">
-                                <span>
-                                    <IconButton size="small" color="primary" disabled={printingID !== null} onClick={(e) => { e.stopPropagation(); printTask(p.row.id) }}>
-                                        {printingID === p.row.id ? <CustomCircularProgress thickness={3} size={18} /> : <PrintIcon fontSize="small" />}
-                                    </IconButton>
-                                </span>
-                            </Tooltip>
-                        )}
-                    </Grid>
-                )
-            },
+                    )}
+                </Grid>
+            ),
         },
     ]
 
@@ -210,12 +238,19 @@ function WorkTasksList({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
 
     return (
         <Grid container size={12} sx={{ position: 'relative', height: isMobile ? '100dvh' : 'auto', overflow: isMobile ? 'hidden' : 'visible', }}>
-            {canCreate && canPerform(111) && !isCustomer && !isContractor && <Grid size={12}><HelpdeskConnection /></Grid>}
+            <Grid size={12}>
+                <Stack direction={{ xs: 'column', md: 'row' }} gap={1} alignItems={{ md: 'flex-start' }} sx={{ minWidth: 0 }}>
+                    <Paper variant="outlined" sx={{ px: 1.5, py: 0.5, minWidth: 0, flex: 1 }}>
+                        <WorkTaskQuickFilters value={filter} countFilter={countFilter} onChange={changeFilter} />
+                    </Paper>
+                    {canCreate && canPerform(111) && !isCustomer && !isContractor && <HelpdeskConnection />}
+                </Stack>
+            </Grid>
             {isLoading ? (
                 <Grid sx={{ m: 'auto', mt: isMobile ? '50%' : '20%', }}><CustomCircularProgress thickness={2} size={60} /></Grid>
             ) : isMobile ? (
                 // ---------------- mobile: search + cards + "load more" ----------------
-                <Box sx={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', overflowY: 'auto', gap: 1.5 ,pb: isMobile ? 35 : 0, }}>
+                <Box sx={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', overflowY: 'auto', gap: 1.5, pb: isMobile ? 35 : 0, }}>
                     <TextFieldComp placeholder="جستجو در شرح مشکل و توضیحات" textFieldProps={{ size: 'small', value: mobileSearch }}
                         onChange={e => setMobileSearch(e.target.value)} />
                     <WorkTaskFilterBar value={filter} onChange={changeFilter} customers={lookups.options.customerID} cities={lookups.options.cityID} technicians={lookups.options.assignedToID} isCustomer={isCustomer} />
