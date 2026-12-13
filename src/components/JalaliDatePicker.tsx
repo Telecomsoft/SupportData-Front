@@ -1,9 +1,9 @@
-import React, { useCallback, useId, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { IconButton, InputAdornment, useMediaQuery } from '@mui/material'
 import CalendarMonthOutlinedIcon from '@mui/icons-material/CalendarMonthOutlined'
 import ClearIcon from '@mui/icons-material/Clear'
 import StyledTextField from './general/input/StyledTextField'
-import DatePicker, { DateObject } from 'react-multi-date-picker'
+import DatePicker, { DateObject, type DatePickerRef } from 'react-multi-date-picker'
 import JalaliClock from './JalaliClock'
 import persian from 'react-date-object/calendars/persian'
 import persian_fa from 'react-date-object/locales/persian_fa'
@@ -57,13 +57,31 @@ const JalaliDatePicker: React.FC<JalaliDatePickerProps> = ({
    includeTime = item?.includeTime ?? false,
 }) => {
    const id = useId()
+   const popupClass = `jalali-calendar-${id}`
    const clockBesideCalendar = useMediaQuery('(min-width: 680px) and (max-height: 720px)')
    const invalidDateText = useRef(false)
+   const pickerRef = useRef<DatePickerRef>(null)
+   const [calendarOpen, setCalendarOpen] = useState(false)
    const [portalTarget, setPortalTarget] = useState<HTMLElement>()
    const findDialogContainer = useCallback((element: HTMLDivElement | null) => {
       // The time fields must stay inside the dialog's focus trap while the popup escapes its scroll area.
       setPortalTarget(element?.closest<HTMLElement>('.MuiDialog-container') ?? undefined)
    }, [])
+
+   useEffect(() => {
+      if (!calendarOpen) return
+
+      const closeOnOutsideClick = (event: MouseEvent) => {
+         const picker = pickerRef.current
+         const path = event.composedPath()
+         if (!picker || path.includes(picker) || path.some(node => node instanceof Element && node.classList.contains(popupClass))) return
+         picker.closeCalendar()
+      }
+
+      // Dialogs can stop the click before the picker's built-in document listener receives it.
+      document.addEventListener('click', closeOnOutsideClick, true)
+      return () => document.removeEventListener('click', closeOnOutsideClick, true)
+   }, [calendarOpen, popupClass])
    const rules = includeTime
       ? { ...validators, validate: (value: string) => {
          if (invalidDateText.current) return 'تاریخ و ساعت معتبر وارد کنید.'
@@ -83,6 +101,10 @@ const JalaliDatePicker: React.FC<JalaliDatePickerProps> = ({
                const selected = value ? new Date(dateOnly.test(value) && includeTime ? `${value}T00:00:00` : value) : null
                return (
                   <DatePicker
+                     ref={pickerRef}
+                     className={popupClass}
+                     onOpen={() => setCalendarOpen(true)}
+                     onClose={() => setCalendarOpen(false)}
                      calendar={persian}
                      locale={persian_fa}
                      portal
