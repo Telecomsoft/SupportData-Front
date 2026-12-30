@@ -1,13 +1,18 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import JalaliFilterDate from '@components/general/JalaliFilterDate'
-import Grid from '@mui/material/Grid2'
-import { Button, ToggleButton, ToggleButtonGroup } from '@mui/material'
-import FilterAltOffIcon from '@mui/icons-material/FilterAltOff'
-import { TASK_STATES, TASK_TYPES } from '@src/data/type/lookups'
-import TextFieldComp from '@components/general/hookFromInputs/TextFieldComp'
+import { useState } from 'react'
+import { Box, Button, Chip, Stack, Typography } from '@mui/material'
+import SimpleInfoDialog from '@components/general/SimpleInfoDialog'
 import AutoCompleteComp from '@components/general/hookFromInputs/AutoComplete'
-import { sizeConverter } from '@utility/sizeConverter'
-import { useDevice } from '@src/hooks/useDevice'
+import CheckboxComponent from '@components/general/hookFromInputs/CheckboxComp'
+import TextFieldComp from '@components/general/hookFromInputs/TextFieldComp'
+import SectionTitle from '@components/general/hookFromInputs/SectionTitle'
+import { useDevice } from '@hooks/useDevice'
+import TuneRounded from '@mui/icons-material/TuneRounded'
+import ScheduleRounded from '@mui/icons-material/ScheduleRounded'
+import JalaliFilterDate from '@components/general/JalaliFilterDate'
+import { TASK_STATES, TASK_TYPES } from '@src/data/type/lookups'
+import { dateFn } from '@utility/dateConverter'
+import WorkTaskQuickFilters, { matchesQuick, QUICKS } from './WorkTaskQuickFilters'
+
 
 type Opt = { id: number; name: string }
 
@@ -30,6 +35,7 @@ export const EMPTY_WORKTASK_FILTER: WorkTaskFilterState = {
 }
 
 type Props = {
+    countFilter: Record<string, unknown>
     value: WorkTaskFilterState
     onChange: (next: WorkTaskFilterState) => void
     customers: Opt[]
@@ -38,101 +44,119 @@ type Props = {
     isCustomer: boolean          // a customer user has no customer / technician filter
 }
 
-type Cell = { key: string; node: ReactNode }
+const fields = {
+    display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' },
+    gap: 1.5, '& > *': { minWidth: 0 },
+}
 
-/** The filter area above the work task list. Every change goes to the server (the list is paged there). */
-const WorkTaskFilterBar = ({ value, onChange, customers, cities, technicians, isCustomer }: Props) => {
+const WorkTaskFilterBar = ({ value, onChange, customers, cities, technicians, isCustomer, countFilter }: Props) => {
     const { isMobile } = useDevice()
-    // the serial, branch code and branch name are typed: wait until the typing stops before asking the server
-    const [typed, setTyped] = useState({ kioskSerial: value.kioskSerial, branchCode: value.branchCode, branchName: value.branchName })
-    useEffect(() => {
-        const changed = typed.kioskSerial !== value.kioskSerial || typed.branchCode !== value.branchCode || typed.branchName !== value.branchName
-        const t = setTimeout(() => changed && onChange({ ...value, ...typed }), 400)
-        return () => clearTimeout(t)
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [typed])
-
-    // anything different from the default filter? (the clear button is only active then)
-    const isDefault = JSON.stringify(value) === JSON.stringify(EMPTY_WORKTASK_FILTER) &&
-        !typed.kioskSerial && !typed.branchCode && !typed.branchName
-    const clearAll = () => {
-        setTyped({ kioskSerial: '', branchCode: '', branchName: '' })      // the typed boxes too, or they would bring the old text back
-        onChange({ ...EMPTY_WORKTASK_FILTER })
+    const primary = isMobile ? 'confirmMobile' : 'main'
+    const secondary = isMobile ? 'cancelMobile' : 'cancel'
+    const [open, setOpen] = useState(false)
+    const [draft, setDraft] = useState(value)
+    const edit = () => { setDraft(value); setOpen(true) }
+    const change = (patch: Partial<WorkTaskFilterState>) => setDraft(prev => ({ ...prev, ...patch }))
+    const invalid = !!(draft.from && draft.to && draft.from > draft.to)
+    const apply = () => {
+        if (invalid) return
+        onChange({ ...draft, kioskSerial: draft.kioskSerial.trim(), branchName: draft.branchName.trim(), branchCode: draft.branchCode.trim() })
+        setOpen(false)
     }
 
-    const inputHeight = sizeConverter(30, 'height')
+    // The highlighted shortcut already explains its status/type selections.
+    const preset = QUICKS.some(q => matchesQuick(value, q))
+    const tags: { label: string; clear: Partial<WorkTaskFilterState> }[] = []
+    const tag = (label: string, text: string | undefined, clear: Partial<WorkTaskFilterState>) => {
+        if (text) tags.push({ label: label + ' · ' + text, clear })
+    }
+    if (!preset) {
+        tag('وضعیت', value.states.map(s => s.name).join('، '), { states: [] })
+        tag('نوع', value.types.map(t => t.name).join('، '), { types: [] })
+    }
+    if (!isCustomer) {
+        tag('مشتری', value.customer?.name, { customer: null })
+        tag('مسئول', value.assignedTo?.name, { assignedTo: null })
+    }
+    tag('شهر', value.city?.name, { city: null })
+    tag('سریال', value.kioskSerial, { kioskSerial: '' })
+    tag('کد شعبه', value.branchCode, { branchCode: '' })
+    tag('شعبه', value.branchName, { branchName: '' })
+    if (value.from) tag('از', dateFn(value.from, false), { from: null })
+    if (value.to) tag('تا', dateFn(value.to, false), { to: null })
 
-    const combo = (label: string, options: Opt[], selected: Opt | null, set: (o: Opt | null) => void) => (
-        <AutoCompleteComp label={label} options={options} selectedValue={selected} onSelectionChange={set}
-            sx={{ '& .MuiOutlinedInput-root': { height: inputHeight } }} />
+    const combo = (label: string, key: 'city' | 'customer' | 'assignedTo', options: Opt[]) => (
+        <AutoCompleteComp label={label} options={options} selectedValue={draft[key]}
+            onSelectionChange={selected => change({ [key]: selected })} noOptionsText="موردی پیدا نشد" />
     )
-    const multi = (label: string, options: Opt[], selected: Opt[], set: (o: Opt[]) => void) => (
-        <AutoCompleteComp multiple label={label} options={options} selectedValue={selected} onSelectionChange={set} limitTags={1}
-            sx={{ '& .MuiOutlinedInput-root': { height: inputHeight } }} />
+    const multi = (label: string, key: 'states' | 'types', options: Opt[]) => (
+        <AutoCompleteComp multiple label={label} options={options} selectedValue={draft[key]}
+            onSelectionChange={selected => change({ [key]: selected })} noOptionsText="موردی پیدا نشد" />
     )
-    const text = (label: string, field: 'kioskSerial' | 'branchCode' | 'branchName') => (
-        <TextFieldComp label={label} textFieldProps={{ size: 'small', value: typed[field] }}
-            onChange={e => setTyped(p => ({ ...p, [field]: e.target.value }))} />
+    const text = (label: string, key: 'kioskSerial' | 'branchCode' | 'branchName') => (
+        <TextFieldComp label={label} textFieldProps={{ size: 'small', value: draft[key] }} onChange={e => change({ [key]: e.target.value })} />
     )
-    const date = (label: string, current: string | null, set: (iso: string | null) => void, end: boolean) => (
-        <JalaliFilterDate
-            label={label}
-            value={current}
-            onChange={set}
-            endOfDay={end}
-            fullWidth={isMobile}
-            width={sizeConverter(170, 'width')}
-        />
-    )
-
-    // Two rows, and each row is a 12-column Grid split evenly between its items, so there is no empty space.
-    // (a customer user has no customer / technician filter, so the first row has fewer items)
-    const row1: Cell[] = [
-        { key: 'states', node: multi('وضعیت', TASK_STATES, value.states, (states) => onChange({ ...value, states })) },
-        { key: 'types', node: multi('نوع', TASK_TYPES, value.types, (types) => onChange({ ...value, types })) },
-        ...(isCustomer ? [] : [{ key: 'customer', node: combo('مشتری', customers, value.customer, (customer) => onChange({ ...value, customer })) }]),
-        { key: 'city', node: combo('شهر', cities, value.city, (city) => onChange({ ...value, city })) },
-        ...(isCustomer ? [] : [{ key: 'assignedTo', node: combo('ارجاع‌شده به', technicians, value.assignedTo, (assignedTo) => onChange({ ...value, assignedTo })) }]),
-        { key: 'serial', node: text('سریال کیوسک', 'kioskSerial') },
-    ]
-    const row2: Cell[] = [
-        { key: 'branchCode', node: text('کد شعبه', 'branchCode') },
-        { key: 'branchName', node: text('نام شعبه', 'branchName') },
-        { key: 'from', node: date('گزارش از', value.from, (from) => onChange({ ...value, from }), false) },
-        { key: 'to', node: date('گزارش تا', value.to, (to) => onChange({ ...value, to }), true) },
-        {
-            key: 'overdue',
-            node: (
-                <ToggleButtonGroup fullWidth size="small" exclusive value={value.overdueOnly ? 'overdue' : 'all'} sx={{ height: inputHeight }}
-                    onChange={(_, v: any) => v && onChange({ ...value, overdueOnly: v === 'overdue' })}>
-                    <ToggleButton value="all">همه</ToggleButton>
-                    <ToggleButton value="overdue">فقط دیرکردها</ToggleButton>
-                </ToggleButtonGroup>
-            ),
-        },
-        {
-            key: 'clear',
-            node: (
-                <Button fullWidth size="small" variant="outlined" startIcon={<FilterAltOffIcon />} disabled={isDefault} onClick={clearAll}
-                    sx={{ height: inputHeight, borderRadius: 2, whiteSpace: 'nowrap' }}>
-                    پاک کردن
-                </Button>
-            ),
-        },
-    ]
-    const cells = (row: Cell[]) =>
-        row.map((c) => <Grid key={c.key} size={{ xs: 12, sm: 6, md: 12 / row.length }}>{c.node}</Grid>)
+    const heading = (label: string) => <Box sx={{ mb: 1 }}><SectionTitle item={{ label }} /></Box>
 
     return (
-        <Grid
-            container
-            spacing={sizeConverter(8, 'spaceX')}
-            alignItems="center"
-            sx={{ mb: sizeConverter(8, 'spaceY'), p: sizeConverter(8, 'spaceX'), bgcolor: 'background.paper', borderRadius: 2, boxShadow: '0 4px 20px rgba(0,0,0,0.05)' }}
-        >
-            {cells(row1)}
-            {cells(row2)}
-        </Grid>
+        <Box sx={{ minWidth: 0, containerType: 'inline-size' }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, '@container (max-width: 930px)': { flexDirection: 'column', alignItems: 'stretch', gap: 0.5 } }}>
+                <WorkTaskQuickFilters value={value} countFilter={countFilter} onChange={onChange} />
+                <Stack direction="row" gap={1} alignItems="center" sx={{ py: 0.5, flexShrink: 0 }}>
+                    <Button variant={value.overdueOnly ? primary : secondary} aria-pressed={value.overdueOnly} startIcon={<ScheduleRounded />}
+                        onClick={() => onChange({ ...value, overdueOnly: !value.overdueOnly })}
+                        sx={{ whiteSpace: 'nowrap' }}>
+                        فقط دیرکردها
+                    </Button>
+                    <Button variant={primary} startIcon={<TuneRounded />} onClick={edit} aria-haspopup="dialog"
+                        sx={{ gap: 0.5, whiteSpace: 'nowrap' }}>
+                        فیلترها{tags.length > 0 && <strong> ({tags.length.toLocaleString('fa-IR')})</strong>}
+                    </Button>
+                </Stack>
+            </Box>
+            {tags.length > 0 && (
+                <Stack direction="row" flexWrap="wrap" alignItems="center" gap={0.75} sx={{ borderTop: 1, borderColor: 'divider', pt: 1, pb: 0.5, mt: 0.5 }}>
+                    {tags.map(t => <Chip key={t.label} size="small" label={t.label} title={t.label} onClick={edit}
+                        onDelete={() => onChange({ ...value, ...t.clear })} sx={{ maxWidth: '100%', borderRadius: 1.5 }} />)}
+                    <Button variant={secondary} onClick={() => onChange({ ...EMPTY_WORKTASK_FILTER, ...(preset && { states: value.states, types: value.types }), overdueOnly: value.overdueOnly })}>حذف فیلترهای اضافی</Button>
+                </Stack>
+            )}
+            <SimpleInfoDialog open={open} onClose={() => setOpen(false)} title="فیلتر فعالیت‌ها" dialogWidth={560}
+                customContent={<Box>
+                    <Stack direction="row" justifyContent="space-between" alignItems="center">
+                        {heading('مشخصات فعالیت')}
+                        <CheckboxComponent item={{ title: 'فقط دیرکردها' }} checked={draft.overdueOnly}
+                            onCheckedChange={overdueOnly => change({ overdueOnly })} />
+                    </Stack>
+                    <Box sx={fields}>
+                        {multi('وضعیت', 'states', TASK_STATES)}
+                        {multi('نوع فعالیت', 'types', TASK_TYPES)}
+                        {!isCustomer && combo('مشتری', 'customer', customers)}
+                        {!isCustomer && combo('ارجاع‌شده به', 'assignedTo', technicians)}
+                    </Box>
+                    <Box sx={{ my: 2.5 }}>
+                        {heading('کیوسک و شعبه')}
+                        <Box sx={fields}>
+                            {text('سریال کیوسک', 'kioskSerial')}
+                            {combo('شهر', 'city', cities)}
+                            {text('کد شعبه', 'branchCode')}
+                            {text('نام شعبه', 'branchName')}
+                        </Box>
+                    </Box>
+                    {heading('تاریخ گزارش')}
+                    <Box sx={{ ...fields, gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
+                        <JalaliFilterDate fullWidth label="از تاریخ" value={draft.from} onChange={from => change({ from })} />
+                        <JalaliFilterDate fullWidth label="تا تاریخ" value={draft.to} onChange={to => change({ to })} endOfDay />
+                    </Box>
+                    {invalid && <Typography role="alert" variant="caption" color="error">تاریخ پایان باید برابر یا بعد از تاریخ شروع باشد.</Typography>}
+                </Box>}
+                actions={<Stack gap={1} direction="row" flexWrap="wrap" justifyContent="flex-end">
+                    <Button variant={secondary} onClick={() => setDraft({ ...EMPTY_WORKTASK_FILTER })}>پاک کردن همه</Button>
+                    <Button variant={secondary} onClick={() => setOpen(false)}>انصراف</Button>
+                    <Button variant={primary} disabled={invalid} onClick={apply}>اعمال فیلترها</Button>
+                </Stack>}
+            />
+        </Box>
     )
 }
 

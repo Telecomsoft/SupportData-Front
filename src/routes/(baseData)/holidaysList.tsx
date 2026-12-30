@@ -1,3 +1,8 @@
+import axios from 'axios'
+import { useQueryClient } from '@tanstack/react-query'
+import { useGetAuthorizationConfig } from '@hooks/useGetAuthorizationConfig'
+import getEndPoint from '@utility/getEndPoint'
+import { useAccessCheck } from '@utility/accessCheck'
 import { createFileRoute } from '@tanstack/react-router'
 import { withSnackbar } from '@components/hoc/withSnackbar'
 import { snackbarOpenType } from '@type/snackbarOpen'
@@ -26,6 +31,28 @@ export const Route = createFileRoute('/(baseData)/holidaysList')({
 
 function HolidaysList({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
   const { isMobile } = useDevice()
+  const config = useGetAuthorizationConfig()
+  const client = useQueryClient()
+  const { accessCheck } = useAccessCheck()
+  const canImport = accessCheck({ accessInfoId: 106, KindAccessInfo: 'writeAccess' })
+  const [busy, setBusy] = useState(false)
+
+  const importFile = async (file: File) => {
+    setBusy(true)
+    try {
+      if (file.size > 2 * 1024 * 1024) throw new Error('حجم فایل باید کمتر از ۲ مگابایت باشد.')
+      const { parseHolidays } = await import('./-parseHolidays')
+      const rows = parseHolidays(await file.arrayBuffer())
+      const { data } = await axios.post(getEndPoint() + 'api/BaseData/ImportHolidays', rows, config)
+      if (data.error || typeof data.value !== 'number') throw new Error('ثبت تعطیلات انجام نشد.')
+      await client.invalidateQueries({ predicate: q => String(q.queryKey[0]).startsWith('list-holidays-') })
+      snackbarOpen(data.value + ' روز ثبت شد، ' + (rows.length - data.value) + ' تاریخ تکراری بود.', 'success')
+    } catch (error) {
+      snackbarOpen(error instanceof Error && !axios.isAxiosError(error) ? error.message : 'خطا در ورود فایل اکسل', 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
 
   // استیت انتخاب سال (پیش‌فرض 0 برای همه سال‌ها)
   const [selectedYear, setSelectedYear] = useState<number>(0)
@@ -115,6 +142,23 @@ function HolidaysList({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
             اعمال فیلتر
           </Button>
         </Grid>
+        <Grid size="auto">
+          <Button href={import.meta.env.BASE_URL + 'Iran-Holidays-1405-1406.xlsx'} download>
+            دانلود تعطیلات ۱۴۰۵ و ۱۴۰۶
+          </Button>
+        </Grid>
+        {canImport && (
+          <Grid size="auto">
+            <Button component="label" variant="outlined" disabled={busy}>
+              {busy ? 'در حال ثبت…' : 'ورود از اکسل'}
+              <input hidden type="file" accept=".xlsx" disabled={busy} onChange={event => {
+                const file = event.target.files?.[0]
+                event.target.value = ''
+                if (file) void importFile(file)
+              }} />
+            </Button>
+          </Grid>
+        )}
       </Grid>
 
       {/* جدول مدیریت تعطیلات */}

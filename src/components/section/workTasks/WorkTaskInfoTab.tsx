@@ -36,6 +36,8 @@ type TaskInfo = {
    approvedAt?: string
    serviceFormReceived: boolean
    dueAt?: string
+   dueBeforeParts?: string
+   partChangeHoursApplied?: number
    deadlineOffsetSeconds?: number | null
    isLocked?: boolean
 }
@@ -70,6 +72,23 @@ const upcomingEvents = (task: TaskInfo): TimelineEvent[] => {
       firstRequired = false
       return { key: `upcoming-${state}`, title: stageNames[state], upcoming }
    })
+}
+
+const calendarDay = (date: Date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000
+
+const RelativeDay = ({ value }: { value?: string }) => {
+   const [today, setToday] = useState(() => calendarDay(new Date()))
+   useEffect(() => {
+      const now = new Date()
+      const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
+      const timer = window.setTimeout(() => setToday(calendarDay(new Date())), midnight.getTime() - now.getTime() + 100)
+      return () => window.clearTimeout(timer)
+   }, [today])
+   if (!value) return null
+   const days = calendarDay(new Date(value)) - today
+   if (!Number.isFinite(days)) return null
+   const text = days === 0 ? 'امروز' : days > 0 ? `${num(days)} روز دیگر` : `${num(-days)} روز پیش`
+   return <Box component="span" sx={{ whiteSpace: 'nowrap', fontWeight: 600 }}> ({text})</Box>
 }
 
 const durationLabel = (seconds: number) => {
@@ -146,20 +165,25 @@ export const WorkTaskDeadline = ({ task, receivedAt, compact = false }: { task: 
             sx={{ mt: 0.25, flexShrink: 0, color: status && status.tone !== 'default' ? `${status.tone}.main` : 'text.secondary' }}
          />
          <Box sx={{ minWidth: 0, flex: 1 }}>
+            {!!task.partChangeHoursApplied && task.dueBeforeParts && (
+               <Typography variant="caption" display="block" color="info.main">
+                  مهلت اولیه {historyDate(task.dueBeforeParts)} · {task.partChangeHoursApplied} ساعت کاری تمدید بابت تعویض قطعه
+               </Typography>
+            )}
             {status ? (
                <>
                   <Typography variant="body2" fontWeight={700} color={status.tone === 'default' ? 'text.primary' : `${status.tone}.main`}>
                      {status.label}
                   </Typography>
                   <Typography component="time" dateTime={task.dueAt} variant="caption" color="text.secondary" sx={{ fontSize: '12px' }}>
-                     مهلت پاسخ · {due}
+                     مهلت پاسخ · {due}<RelativeDay value={task.dueAt} />
                   </Typography>
                </>
             ) : (
                <Typography variant="body2" color="text.secondary">
                   {due ? (
                      <>
-                        مهلت پاسخ · <time dateTime={task.dueAt}>{due}</time>
+                        مهلت پاسخ · <time dateTime={task.dueAt}>{due}<RelativeDay value={task.dueAt} /></time>
                      </>
                   ) : (
                      'مهلت پاسخ تعیین نشده است'
@@ -374,7 +398,7 @@ const WorkTaskInfoTab = (props: TimelineProps) => {
                      {kiosk.periodicVisitDays ? `${num(kiosk.periodicVisitDays)} روز` : undefined}
                   </WorkTaskField>
                   <WorkTaskField label="بازدید قبلی">{date(kiosk.lastVisitAt)}</WorkTaskField>
-                  <WorkTaskField label="بازدید بعدی">{date(kiosk.nextVisitAt)}</WorkTaskField>
+                  <WorkTaskField label="بازدید بعدی">{kiosk.nextVisitAt && <>{date(kiosk.nextVisitAt)}<RelativeDay value={kiosk.nextVisitAt} /></>}</WorkTaskField>
                </Box>
             ) : (
                <WorkTaskField label="مشخصات کیوسک">اطلاعات کیوسک در دسترس نیست.</WorkTaskField>

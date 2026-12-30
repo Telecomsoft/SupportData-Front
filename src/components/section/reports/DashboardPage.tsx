@@ -34,7 +34,7 @@ const pageSx = (isMobile: boolean) => ({
     width: '100%',
     boxSizing: 'border-box',
     p: { xs: 1.5, md: 3 },
-    pb: { xs: 3, md: 10 },
+    pb: { xs: 3, md: 2 },
     ...(isMobile ? {
         height: 'calc(100dvh - var(--app-top-offset, 96px) - var(--app-bottom-offset, 57px))',
         overflowY: 'auto',

@@ -1,10 +1,13 @@
+import { useState } from 'react'
+import { InputAdornment, IconButton } from '@mui/material'
+import Logo from '../general/Logo'
+import Visibility from '@mui/icons-material/Visibility'
+import VisibilityOff from '@mui/icons-material/VisibilityOff'
 import { SubmitHandler, useForm } from 'react-hook-form'
 import useSignIn from '@src/hooks/useSignIn'
 import { useNavigate } from '@tanstack/react-router'
-import Grid from '@mui/material/Grid2'
 import Typography from '@mui/material/Typography'
 import Button from '@mui/material/Button'
-import Drawer from '@mui/material/Drawer'
 import Box from '@mui/material/Box'
 import { SNACKBAR_SEVERITIES, SnackbarSeverity, withSnackbar } from '@components/hoc/withSnackbar'
 import Cookies from 'js-cookie'
@@ -12,10 +15,7 @@ import { getLandingRoute } from '@utility/landingRoute'
 import { clearSession } from '@utility/session'
 import StyledTextField from '@components/general/input/StyledTextField'
 import CustomCircularProgress from '@components/general/CustomCircularProgress'
-import { sizeConverter } from '@utility/sizeConverter'
 import { convertToPersianNumber } from '@utility/convertToPersianNumber'
-import { useDevice } from '@src/hooks/useDevice'
-import { useTheme } from '@mui/system'
 
 export type LoginFormData = {
    userName: string
@@ -27,9 +27,9 @@ interface LoginProps {
 }
 
 const Login = (props: Partial<LoginProps>) => {
-   const theme = useTheme()
+   const [visible, setVisible] = useState(false)
    const { snackbarOpen } = props
-   const { isMobile } = useDevice()
+
 
    const {
       register,
@@ -84,201 +84,38 @@ const Login = (props: Partial<LoginProps>) => {
       })
    }
 
-   const loginForm = (
-      <Grid container >
-
-         {
-            [
-               { label: 'نام کاربری', value: 'userName' },
-               { label: 'رمز عبور', value: 'password' },
-            ]?.map((item) => (
-               <Grid
-                  container
-                  size={12}
-                  key={item.value}
-                  sx={{ mb: sizeConverter(20, 'spaceY'), }}
-               >
-                  <StyledTextField
-                     sx={{ borderRadius: 50 }}
-                     label={item.label}
-                     fullWidth
-                     focused
-                     type={item.value}
-                     {...register(item.value as keyof LoginFormData, {
-                        required: 'فیلد نباید خالی باشد.',
-                     })}
-                     error={!!errors[item.value as keyof LoginFormData]}
-                     helperText={errors[item.value as keyof LoginFormData]?.message}
-                  />
-               </Grid>
-            ))
-         }
-
-         < Button
-            fullWidth
-            type="submit"
-            variant={isMobile ? "confirmMobile" : 'main'}
-            disabled={signIn.isPending}
-            sx={{
-               height: sizeConverter(44, 'height'),
-            }}
-         >
-            {
-               signIn.isPending
-                  ? <CustomCircularProgress size={isMobile ? 20 : sizeConverter(20)} color="white.0" />
-                  : 'ورود'
-            }
-         </Button >
-      </Grid >
-   )
-
-   // ==================== Mobile Version ====================
-
-   if (isMobile) {
-      return (
-         <Drawer
-            anchor="bottom"
-            open
-            variant="permanent"
-            PaperProps={{
-               sx: {
-                  height: '100dvh',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  borderTopLeftRadius: sizeConverter(28, 'radius'),
-                  borderTopRightRadius: sizeConverter(28, 'radius'),
-                  bgcolor: theme.palette.bgColor[1],
-                  px: sizeConverter(24, 'space'),
-                  pt: '40%',
-               },
-            }}
-         >
-            <Box
-               sx={{
-                  display: 'flex',
-                  justifyContent: 'center',
-                  mb: sizeConverter(8, 'spaceY'),
-               }}
-            >
-               <Box
-                  sx={{
-                     width: 40,
-                     height: 4,
-                     bgcolor: 'bgColor.1',
-                     borderRadius: sizeConverter(4, 'radius'),
-                  }}
-               />
-            </Box>
-
-            <Typography
-               sx={{
-                  textAlign: 'center',
-                  fontFamily: 'yekanBold',
-                  fontSize: 22,
-                  color: 'primary.main',
-                  mb: sizeConverter(28, 'spaceY'),
-               }}
-            >
-               KIOSK SUPPORT INFO
-            </Typography>
-
-            <form onSubmit={handleSubmit(submitButton)}>
-               {loginForm}
-            </form>
-            <Box
-               sx={{
-                  position: 'fixed',
-                  bottom: sizeConverter(20, 'space'),
-                  left: '50%',
-                  transform: 'translateX(-50%)',
-               }}
-            >
-               <Typography
-                  variant="normalBold"
-                  sx={{
-                     color: 'primary.main',
-                     fontSize: 12,
-                     whiteSpace: 'nowrap',
-                  }}
-               >
-                  نسخه نرم افزار{' '}
-                  {process.env.PACKAGE_VERSION
-                     ? convertToPersianNumber(process.env.PACKAGE_VERSION)
-                     : ''}
-               </Typography>
-            </Box>
-         </Drawer>
-      )
-   }
-
-   // ==================== Desktop Version ====================
 
    return (
-      <Grid
-         container
-         justifyContent="center"
-         alignItems="center"
-         sx={{
-            height: '100vh',
-            bgcolor: 'primary.main',
-            px: sizeConverter(16, 'space'),
-            position: 'relative',
-         }}
-      >
-         <Grid
-            container
-            sx={{
-               width: sizeConverter(400, 'width'),
-               p: sizeConverter(32, 'space'),
-               borderRadius: sizeConverter(16, 'radius'),
-               bgcolor: 'white.0',
-               boxShadow: '0 8px 24px rgba(0,0,0,0.15)',
-            }}
-         >
-            <Typography
-               sx={{
-                  mb: sizeConverter(24, 'spaceY'),
-                  fontFamily: 'yekanBold',
-                  color: 'primary.main',
-                  fontSize: sizeConverter(24, 'font'),
-                  width: '100%',
-                  textAlign: 'center',
-               }}
-            >
-               KIOSK SUPPORT INFO
-            </Typography>
-
-            <form
-               onSubmit={handleSubmit(submitButton)}
-               style={{ width: '100%' }}
-            >
-               {loginForm}
-            </form>
-         </Grid>
-
-         <Box
-            sx={{
-               position: 'fixed',
-               bottom: sizeConverter(20, 'space'),
-               left: '50%',
-               transform: 'translateX(-50%)',
-            }}
-         >
-            <Typography
-               variant="normalBold"
-               sx={{
-                  color: 'white.0',
-                  fontSize: sizeConverter(12, 'font'),
-                  whiteSpace: 'nowrap',
-               }}
-            >
-               نسخه نرم افزار{' '}
-               {process.env.PACKAGE_VERSION
-                  ? convertToPersianNumber(process.env.PACKAGE_VERSION)
-                  : ''}
-            </Typography>
+      <Box sx={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', p: 2,
+         background: 'radial-gradient(ellipse at 85% 0%, #CBEAE6, transparent 53%), radial-gradient(ellipse at 0% 100%, #D6E4F0, transparent 55%), #F4F8FA' }}>
+         <Box component="form" onSubmit={handleSubmit(submitButton)}
+            sx={{ width: '100%', maxWidth: 420, boxSizing: 'border-box', p: { xs: 3, sm: 5 }, display: 'grid', gap: 2.5,
+               bgcolor: 'white.0', border: '1px solid #DCE7EC', borderRadius: '22px', boxShadow: '0 20px 60px #142F4214' }}>
+            <Box sx={{ textAlign: 'center' }}>
+               <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 1, color: 'primary.main', fontWeight: 700, letterSpacing: 1.4, fontSize: 13 }}>
+                  <Logo size={48} /> KIOSK SUPPORT
+               </Box>
+               <Typography component="h1" sx={{ fontFamily: 'yekanBold', fontSize: 24, mt: 2, color: '#142F42' }}>ورود به حساب کاربری</Typography>
+            </Box>
+            <StyledTextField id="userName" label="نام کاربری" autoComplete="username"
+               {...register('userName', { required: 'نام کاربری را وارد کنید.' })}
+               error={!!errors.userName} helperText={errors.userName?.message} />
+            <StyledTextField id="password" label="رمز عبور" autoComplete="current-password" type={visible ? 'text' : 'password'}
+               {...register('password', { required: 'رمز عبور را وارد کنید.' })}
+               error={!!errors.password} helperText={errors.password?.message}
+               slotProps={{ input: { endAdornment: <InputAdornment position="end">
+                  <IconButton aria-label={visible ? 'پنهان کردن رمز عبور' : 'نمایش رمز عبور'} onClick={() => setVisible(v => !v)} edge="end">
+                     {visible ? <VisibilityOff /> : <Visibility />}
+                  </IconButton>
+               </InputAdornment> } }} />
+            <Button fullWidth type="submit" variant="main" disabled={signIn.isPending} sx={{ height: 46, fontSize: 16 }}>
+               {signIn.isPending ? <CustomCircularProgress size={20} color="white.0" /> : 'ورود'}
+            </Button>
+            {process.env.PACKAGE_VERSION && <Typography variant="caption" sx={{ textAlign: 'center', color: 'text.secondary' }}>
+               نسخه نرم افزار {convertToPersianNumber(process.env.PACKAGE_VERSION)}
+            </Typography>}
          </Box>
-      </Grid>
+      </Box>
    )
 }
 

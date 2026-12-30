@@ -170,7 +170,6 @@ function RepairsList({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
                         loading={list.isFetching}
                         serverData={{ totalDataCount: total, maxRowInPage: PAGE_SIZE, currentPage: page }}
                         setServerCtrData={setServerCtrl}
-                        height={sizeConverter(550, 'height')}
                         maxRowInPage={PAGE_SIZE}
                         doubleClickFunc={() => selectedID && open(selectedID)}
                         CustomToolBar={() => (

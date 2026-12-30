@@ -1,6 +1,7 @@
 import { ReactNode, useState } from 'react';
 import { Box, Typography, IconButton, Stack } from '@mui/material';
 import Grid from '@mui/material/Grid2';
+import Logo from '../general/Logo';
 import MobileBottomNav from '@components/mobile/MobileBottomNav';
 import MobileBreadcrumbs from '@components/mobile/MobileBreadcrumbs';
 import { useTheme } from '@mui/system';
@@ -91,7 +92,10 @@ function MobileLayoutBase({ children, snackbarOpen }: Props & { snackbarOpen: an
                         fontSize: 'clamp(0.66rem, 3.5vw, 1rem)',
                     }}
                 >
-                    KIOSK SUPPORT INFO
+                    <Stack component="span" direction="row" alignItems="center" justifyContent="center" spacing={1}>
+                        <Logo size={30} tile />
+                        <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>KIOSK SUPPORT INFO</Box>
+                    </Stack>
                 </Typography>
 
                 {/* آیکون‌ها */}

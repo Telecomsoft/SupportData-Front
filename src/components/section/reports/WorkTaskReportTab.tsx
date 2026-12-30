@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import AutoCompleteComp from '@components/general/hookFromInputs/AutoComplete'
 import { useMemo, useState, type ReactNode } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import Grid from '@mui/material/Grid2'
@@ -32,14 +33,14 @@ type Draft = {
     states: Opt[]; types: Opt[]; customer: Opt | null; city: Opt | null; assignedTo: Opt | null
     kioskSerial: string; branchCode: string; text: string
     from: string | null; to: string | null
-    overdueOnly: boolean; serviceForm: Tri; underWarranty: Tri; hasAttachments: Tri
+    overdueOnly: boolean; serviceForm: Tri; underWarranty: Tri; hasPartExtension: Tri; hasAttachments: Tri
     error: Opt | null; workItem: Opt | null; partModel: Opt | null
     delayFrom: string; delayTo: string
 }
 
 const EMPTY: Draft = {
     states: [], types: [], customer: null, city: null, assignedTo: null, kioskSerial: '', branchCode: '', text: '',
-    from: null, to: null, overdueOnly: false, serviceForm: null, underWarranty: null, hasAttachments: null,
+    from: null, to: null, overdueOnly: false, serviceForm: null, underWarranty: null, hasPartExtension: null, hasAttachments: null,
     error: null, workItem: null, partModel: null, delayFrom: '', delayTo: '',
 }
 
@@ -58,7 +59,7 @@ const toBody = (d: Draft): Record<string, unknown> => ({
     overdueOnly: d.overdueOnly ? true : null,
     serviceFormReceived: d.serviceForm,
     underWarranty: d.underWarranty,
-    hasAttachments: d.hasAttachments,
+    hasAttachments: d.hasAttachments, hasPartExtension: d.hasPartExtension,
     errorID: d.error?.id ?? null,
     workItemID: d.workItem?.id ?? null,
     partDeviceModelID: d.partModel?.id ?? null,
@@ -127,11 +128,8 @@ const WorkTaskReportTab = ({ snackbarOpen }: { snackbarOpen: snackbarOpenType })
         />
     )
     const multi = (label: string, options: Opt[], value: Opt[], onChange: (o: Opt[]) => void) => (
-        <StyledAutoComplete
-            multiple size="small" fullWidth sx={{ '& .MuiOutlinedInput-root': { minHeight: inputHeight, height: 'auto' } }} options={options} value={value} limitTags={1}
-            getOptionLabel={(o: any) => o.name} isOptionEqualToValue={(a: any, b: any) => a.id === b.id}
-            onChange={(_, o: any) => onChange(o)} renderInput={(p) => <StyledTextField {...p} label={label} />}
-        />
+        <AutoCompleteComp multiple label={label} options={options} selectedValue={value} onSelectionChange={onChange}
+            sx={{ '& .MuiOutlinedInput-root': { minHeight: inputHeight, height: 'auto' } }} />
     )
     const text = (label: string, key: 'kioskSerial' | 'branchCode' | 'text') => (
         <StyledTextField size="small" fullWidth label={label} value={draft[key]} onChange={(e) => set(key, e.target.value)} />
@@ -168,6 +166,7 @@ const WorkTaskReportTab = ({ snackbarOpen }: { snackbarOpen: snackbarOpenType })
         { key: 'overdue', node: <TriButtons label="فقط دیرکردها" value={draft.overdueOnly ? true : null} onChange={(v) => set('overdueOnly', v === true)} /> },
         { key: 'serviceForm', node: <TriButtons label="فرم سرویس دریافت‌شده" value={draft.serviceForm} onChange={(v) => set('serviceForm', v)} /> },
         { key: 'warranty', node: <TriButtons label="تحت گارانتی (روز گزارش)" value={draft.underWarranty} onChange={(v) => set('underWarranty', v)} /> },
+        { key: 'extension', node: <TriButtons label="تمدید بابت تعویض قطعه" value={draft.hasPartExtension} onChange={(v) => set('hasPartExtension', v)} /> },
         { key: 'attachments', node: <TriButtons label="دارای پیوست" value={draft.hasAttachments} onChange={(v) => set('hasAttachments', v)} /> },
     ]
     const cells = (row: (Cell | false)[]) => {
@@ -185,6 +184,8 @@ const WorkTaskReportTab = ({ snackbarOpen }: { snackbarOpen: snackbarOpenType })
                     'شماره': r.workTaskID, 'نوع': r.typeName, 'وضعیت': r.stateName, 'سریال کیوسک': r.kioskSerial, 'شعبه': r.branchName,
                     'شهر': r.cityName, 'مشتری': r.customerName, 'ارجاع‌شده به': r.assignedToName,
                     'زمان گزارش': r.reportedAt ? dateFn(r.reportedAt) : '', 'زمان اتمام': r.finishedAt ? dateFn(r.finishedAt) : '',
+                    'مهلت اولیه': r.dueBeforeParts ? dateFn(r.dueBeforeParts) : '', 'تمدید قطعه (ساعت کاری)': r.partChangeHoursApplied,
+                    'مهلت نهایی': r.dueAt ? dateFn(r.dueAt) : '',
                     'روز تاخیر': r.delayDays, 'تحت گارانتی': r.underWarranty ? 'بله' : 'خیر', 'مبلغ مشتری': r.customerTotal,
                 })),
                 'گزارش فعالیت', 'work-task-report'
@@ -227,6 +228,10 @@ const WorkTaskReportTab = ({ snackbarOpen }: { snackbarOpen: snackbarOpenType })
                         <Paper elevation={0} sx={{ p: 2.5, height: '100%', borderRadius: 3, border: '1px solid', borderColor: 'divider' }}>
                             <Typography variant="body2" color="text.secondary">نتیجه‌ی فیلتر</Typography>
                             <Typography variant="h4" fontWeight={700} sx={{ mb: 1.5 }}>{num(sum.total)} <Typography component="span" variant="body1" color="text.secondary">فعالیت</Typography></Typography>
+                            <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" sx={{ mb: 1.5 }}>
+                                <Chip color="info" variant="outlined" size="small" label={num(sum.extendedTasks ?? 0) + ' فعالیت با تمدید قطعه'} />
+                                <Chip size="small" label={num(sum.partExtensionHours ?? 0) + ' ساعت کاری تمدید'} />
+                            </Stack>
                             <ChipGroup title="وضعیت">
                                 {Object.entries(sum.byState ?? {}).map(([id, n]) => (
                                     <Chip key={`s${id}`} size="small" color={TASK_STATE_COLOR[Number(id)] ?? 'default'} sx={chipSx} label={`${nameOf(lookups.options.states, Number(id)) || id}: ${num(n as number)}`} />
@@ -265,7 +270,7 @@ const WorkTaskReportTab = ({ snackbarOpen }: { snackbarOpen: snackbarOpenType })
                                         <TableCell>فعالیت</TableCell><TableCell>وضعیت</TableCell><TableCell>کیوسک</TableCell>
                                         {!isCustomer && <TableCell>مشتری</TableCell>}
                                         {!isCustomer && <TableCell>ارجاع‌شده به</TableCell>}
-                                        <TableCell>گزارش</TableCell><TableCell>اتمام</TableCell><TableCell align="center">تاخیر</TableCell>
+                                        <TableCell>گزارش</TableCell><TableCell>مهلت اولیه</TableCell><TableCell align="center">تمدید قطعه</TableCell><TableCell>مهلت نهایی</TableCell><TableCell>اتمام</TableCell><TableCell align="center">تاخیر</TableCell>
                                         <TableCell>گارانتی</TableCell><TableCell align="right">مبلغ مشتری</TableCell>
                                     </TableRow>
                                 </TableHead>
@@ -284,13 +289,16 @@ const WorkTaskReportTab = ({ snackbarOpen }: { snackbarOpen: snackbarOpenType })
                                             {!isCustomer && <TableCell>{r.customerName ?? '-'}</TableCell>}
                                             {!isCustomer && <TableCell>{(r.assignedToName ?? '').trim().length > 1 ? r.assignedToName : '-'}</TableCell>}
                                             <TableCell>{r.reportedAt ? dateFn(r.reportedAt) : '-'}</TableCell>
+                                            <TableCell sx={{ whiteSpace: 'nowrap' }}>{r.dueBeforeParts ? dateFn(r.dueBeforeParts) : '-'}</TableCell>
+                                            <TableCell align="center">{r.partChangeHoursApplied > 0 ? <Chip size="small" color="info" variant="outlined" label={num(r.partChangeHoursApplied) + ' ساعت کاری'} /> : '—'}</TableCell>
+                                            <TableCell sx={{ whiteSpace: 'nowrap', fontWeight: 700 }}>{r.dueAt ? dateFn(r.dueAt) : '-'}</TableCell>
                                             <TableCell>{r.finishedAt ? dateFn(r.finishedAt) : '-'}</TableCell>
                                             <TableCell align="center">{r.delayDays > 0 ? <Chip size="small" color="error" variant="outlined" sx={chipSx} label={`${num(r.delayDays)} روز`} /> : '-'}</TableCell>
                                             <TableCell>{r.underWarranty ? <Chip size="small" color="success" label="تحت گارانتی" sx={chipSx} /> : <Chip size="small" label="خارج از گارانتی" sx={chipSx} />}</TableCell>
                                             <TableCell align="right">{r.customerTotal ? num(r.customerTotal) : '-'}</TableCell>
                                         </TableRow>
                                     ))}
-                                    {items.length === 0 && <TableRow><TableCell colSpan={10} align="center" sx={{ py: 4, color: 'text.secondary' }}>موردی با این فیلتر پیدا نشد</TableCell></TableRow>}
+                                    {items.length === 0 && <TableRow><TableCell colSpan={isCustomer ? 11 : 13} align="center" sx={{ py: 4, color: 'text.secondary' }}>موردی با این فیلتر پیدا نشد</TableCell></TableRow>}
                                 </TableBody>
                             </Table>
                         </TableContainer>

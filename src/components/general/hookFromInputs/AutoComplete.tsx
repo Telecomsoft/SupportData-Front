@@ -6,12 +6,50 @@ import StyledTextField from '@components/general/input/StyledTextField'
 import { StyledAutoComplete } from '../input/StyledAutoComplete'
 import { TextFieldCompProps } from './TextFieldComp'
 import { useState } from 'react'
-import { sizeConverter } from '@src/utility/sizeConverter'
 import { AutoCompleteOption, AutoCompleteT, AutoCompleteObjectT } from '@src/data/type/AutoCompletes'
 import { usePostData } from '@src/hooks/usePostData'
 import { handleRequestWithDelay } from '@src/utility/handleRequestWithDelay'
-import Chip from '@mui/material/Chip'
+import Box from '@mui/material/Box'
+import CheckRounded from '@mui/icons-material/CheckRounded'
 import type { SxProps, Theme } from '@mui/material/styles'
+
+// Keep the typed search separate from the selected values in both forms and filters.
+const useSelectionSummary = (onSearch?: (text: string) => void) => {
+    const [search, setSearch] = useState('')
+    return {
+        disableCloseOnSelect: true,
+        onInputChange: (_event: unknown, text: string) => {
+            setSearch(text)
+            onSearch?.(text)
+        },
+        renderTags: (selected: (AutoCompleteOption | string)[]) => {
+            if (search) return null
+            const text = selected.length > 3
+                ? selected.length.toLocaleString('fa-IR') + ' مورد انتخاب شده'
+                : selected.map(item => typeof item === 'string' ? item : item.name).join('، ')
+            return (
+                <Box component="span" dir="auto" sx={{
+                    minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis',
+                    color: 'text.primary', pointerEvents: 'none', typography: 'body2',
+                }}>
+                    {text}
+                </Box>
+            )
+        },
+        renderOption: ({ key, ...li }, option: AutoCompleteOption | string, { selected }) => (
+            <li key={key} {...li}>
+                <Box component="span" sx={{ flex: 1, fontWeight: selected ? 700 : 400 }}>{typeof option === 'string' ? option : option.name}</Box>
+                <CheckRounded fontSize="small" color="primary" aria-hidden sx={{ visibility: selected ? 'visible' : 'hidden' }} />
+            </li>
+        ),
+        sx: {
+            '&& .MuiOutlinedInput-root.MuiAutocomplete-inputRoot': {
+                flexWrap: 'nowrap',
+                '& .MuiAutocomplete-input': { minWidth: 4, paddingInline: 0 },
+            },
+        },
+    }
+}
 
 export type AutoCompleteCompProps = {
     autoCompleteOption?: AutoCompleteOption[]
@@ -77,11 +115,6 @@ const RegisteredAutoComplete = ({
             getOptionLabel: (option: AutoCompleteOption) => option?.name,
             options: [{ id: -1, name: 'انتخاب/حذف همه' }, ...safeOptions],
             isOptionEqualToValue: (option: AutoCompleteOption, value: AutoCompleteOption) => option?.id === value?.id,
-            renderTags: (value: AutoCompleteOption[]) => (
-                <Grid sx={{ mx: sizeConverter(5, 'space') }} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {renderTags(value)}
-                </Grid>
-            ),
             handleOnChange: 'custom',
         },
         freeSolo: {
@@ -97,6 +130,7 @@ const RegisteredAutoComplete = ({
         },
         searchable: {
             options: searchResult,
+            isOptionEqualToValue: (option, value) => option.id === value.id,
             isMultiple: true,
             getOptionLabel: (option: AutoCompleteOption) => option?.name,
             handleOnChange: 'basic',
@@ -134,11 +168,7 @@ const RegisteredAutoComplete = ({
         onChange(newValue ? [newValue] : null)
     }
 
-    const renderTags = (selected: AutoCompleteOption[]) => {
-        const selectedOptions = selected as AutoCompleteOption[]
-        if (selectedOptions?.length > 2) return `${selectedOptions?.length} مورد انتخاب شده است`
-        return selectedOptions?.map((option) => option?.name).join(', ')
-    }
+    const summary = useSelectionSummary(config.onInputChange)
 
     return (
         <Grid container size={size} sx={sx && sx}>
@@ -147,11 +177,17 @@ const RegisteredAutoComplete = ({
                 control={control}
                 rules={validators}
                 render={({ field: { onChange, value: controllerValue }, fieldState: { error } }) => {
+                    // Keep selected values available for deselection after a remote search or free-text entry.
+                    const selected = Array.isArray(controllerValue) ? controllerValue : []
+                    const options = autocompleteType === 'freeSolo' ? selected
+                        : autocompleteType === 'searchable'
+                            ? [...selected, ...config.options.filter(o => !selected.some(v => v.id === o.id))]
+                            : config.options
                     return (
                         <StyledAutoComplete
                             disabled={disabled}
                             autocompleteType={autocompleteType}
-                            options={autocompleteType === 'freeSolo' ? [] : config.options}
+                            options={options}
                             {...(!!config.isMultiple && { multiple: config?.isMultiple })}
                             {...(!!config.isFreeSolo && { freeSolo: config?.isFreeSolo })}
                             {...(!!config.getOptionLabel &&
@@ -180,19 +216,7 @@ const RegisteredAutoComplete = ({
                                         : onChange(newValue)
                                 }
                             }}
-                            {...(autocompleteType === 'freeSolo' && {
-                                renderTags: (tagValue: any[], getTagProps) =>
-                                    tagValue?.map((option, index) => (
-                                        <Chip
-                                            label={typeof option === 'string' ? option : option?.name}
-                                            {...getTagProps({ index })}
-                                            key={index}
-                                        />
-                                    )),
-                            })}
-                            {...(!!config?.onInputChange && {
-                                onInputChange: (_event, newValue) => config?.onInputChange?.(newValue),
-                            })}
+                            {...(config.isMultiple && summary)}
                             renderInput={(params) => (
                                 <StyledTextField
                                     {...params}
@@ -203,7 +227,6 @@ const RegisteredAutoComplete = ({
                                     placeholder={placeholder}
                                 />
                             )}
-                            filterSelectedOptions={autocompleteType === 'searchable'}
                         />
                     )
                 }}
@@ -222,7 +245,6 @@ type ControlledAutoCompleteProps<TOption extends AutoCompleteOption> = {
     groupBy?: (option: TOption) => string
     helperText?: TextFieldCompProps['helperText']
     noOptionsText?: string
-    limitTags?: number
     size?: TextFieldCompProps['size']
     sx?: SxProps<Theme>
 } & (
@@ -231,6 +253,7 @@ type ControlledAutoCompleteProps<TOption extends AutoCompleteOption> = {
     )
 
 const ControlledAutoComplete = <TOption extends AutoCompleteOption>(props: ControlledAutoCompleteProps<TOption>) => {
+    const summary = useSelectionSummary()
     const field = <StyledAutoComplete
         size="small"
         fullWidth
@@ -243,10 +266,8 @@ const ControlledAutoComplete = <TOption extends AutoCompleteOption>(props: Contr
         autoHighlight={props.autoHighlight}
         groupBy={props.groupBy}
         noOptionsText={props.noOptionsText}
-        disableCloseOnSelect={props.multiple}
-        limitTags={props.limitTags}
-        getLimitTagsText={(more) => `+${more}`}
-        sx={props.sx}
+        {...(props.multiple && summary)}
+        sx={props.multiple ? [summary.sx, ...(Array.isArray(props.sx) ? props.sx : [props.sx ?? {}])] : props.sx}
         getOptionLabel={option => option.name}
         getOptionKey={option => option.id}
         isOptionEqualToValue={(option, selected) => option.id === selected.id}

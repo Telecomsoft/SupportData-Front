@@ -27,6 +27,30 @@ export const Route = createFileRoute('/(customers)/contractsList')({
   staticData: { breadcrumb: 'قراردادها' },
 })
 
+const ThursdayTime = (props: any) => props.watch?.('separateThursdayHours') ? <TextFieldComp {...props} /> : null
+
+const ScheduleSummary = ({ watch }: any) => {
+  const values = watch() ?? {}
+  const time = (v?: string) => v?.slice(0, 5) || '00:00'
+  const start = time(values.thursdayStart)
+  const end = time(values.thursdayEnd)
+  const closed = start === '00:00' && end === '00:00'
+  const invalid = values.separateThursdayHours && !closed && end <= start
+  const hours = values.partChangeHours || 0
+  return (
+    <Grid size={12} sx={{ bgcolor: 'action.hover', borderRadius: 2, px: 2, py: 1 }}>
+      <Typography variant="body2" color={invalid ? 'error' : 'text.primary'}>
+        {!values.separateThursdayHours ? 'پنجشنبه مانند شنبه تا چهارشنبه است.'
+          : closed ? 'پنجشنبه تعطیل است.' : invalid ? 'پایان کار پنجشنبه باید بعد از شروع باشد.'
+          : <>پنجشنبه از <bdi>{start}</bdi> تا <bdi>{end}</bdi></>}
+      </Typography>
+      <Typography variant="caption" color="text.secondary">
+        {Number(hours) > 0 ? `با ثبت تعویض قطعه، ${hours} ساعت کاری فقط یک بار به مهلت هر دستورکار اضافه می‌شود.` : 'برای تعویض قطعه زمان اضافه در نظر گرفته نشده است.'}
+      </Typography>
+    </Grid>
+  )
+}
+
 const visitOn = (v: any) => !!v.periodicVisitActive
 
 function ContractsList({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
@@ -89,13 +113,18 @@ function ContractsList({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
     { label: 'مهلت انجام بازدید (روز از ساخت فعالیت)', value: 'periodicVisitDeadlineDays', type: 'natural', kind: 'textField', size: 5.9, component: TextFieldComp, showWhen: visitOn },
     { label: 'توضیحات بازدید', value: 'periodicVisitDescription', kind: 'textField', size: 12, component: TextFieldComp, showWhen: visitOn },
 
-    { label: 'زمان پاسخگویی (محاسبه‌ی مهلت تسک)', value: '_sla', kind: 'custom', noValue: true, component: SectionTitle },
+    { label: 'مهلت پاسخگویی و ساعات کاری', value: '_sla', kind: 'custom', noValue: true, component: SectionTitle },
     { label: 'ساعت پاسخگویی - مرکز استان', value: 'responseHoursProvinceCenter', type: 'natural', kind: 'textField', size: 2.9, component: TextFieldComp },
     { label: 'ساعت پاسخگویی - سایر شهرها', value: 'responseHoursOtherCities', type: 'natural', kind: 'textField', size: 2.9, component: TextFieldComp },
-    { label: 'شروع ساعت کاری', value: 'workDayStart', type: 'time', kind: 'textField', size: 2.9, component: TextFieldComp },
-    { label: 'پایان ساعت کاری', value: 'workDayEnd', type: 'time', kind: 'textField', size: 2.9, component: TextFieldComp },
+    { label: 'شروع کار عادی', value: 'workDayStart', type: 'time', kind: 'textField', size: 2.9, component: TextFieldComp },
+    { label: 'پایان کار عادی', value: 'workDayEnd', type: 'time', kind: 'textField', size: 2.9, component: TextFieldComp },
+    { title: 'ساعت کاری متفاوت برای پنجشنبه (برای تعطیلی هر دو ساعت را ۰۰:۰۰ بگذارید)', value: 'separateThursdayHours', kind: 'checkbox', size: 12, component: CheckboxComponent },
+    { label: 'شروع پنجشنبه', value: 'thursdayStart', type: 'time', kind: 'textField', size: half, component: ThursdayTime },
+    { label: 'پایان پنجشنبه', value: 'thursdayEnd', type: 'time', kind: 'textField', size: half, component: ThursdayTime },
+    { label: 'تمدید بابت تعویض قطعه (ساعت کاری)', value: 'partChangeHours', type: 'natural', kind: 'textField', size: half, component: TextFieldComp },
     { title: 'پشتیبانی در جمعه و تعطیلات', value: 'supportOnHolidays', kind: 'checkbox', size: 12, component: CheckboxComponent },
 
+    { value: '_scheduleSummary', kind: 'custom', noValue: true, component: ScheduleSummary },
     { label: 'هزینه‌ها', value: '_costs', kind: 'custom', noValue: true, component: SectionTitle },
     { label: 'هزینه‌ی کارشناسی (ریال)', value: 'inspectionCost', type: 'natural', kind: 'textField', size: 3.9, component: TextFieldComp },
     { label: 'کیلومتر رایگان', value: 'freeKilometers', type: 'natural', kind: 'textField', size: 3.9, component: TextFieldComp },
@@ -112,6 +141,8 @@ function ContractsList({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
     { field: 'contractDate', headerName: 'تاریخ قرارداد', width: sizeConverter(110, 'width'), valueGetter: (r) => (r.contractDate ? dateFn(r.contractDate, false) : ''), renderCell: (p) => <Grid container justifyContent="center"><Typography variant="body2">{p.row.contractDate ? dateFn(p.row.contractDate, false) : ''}</Typography></Grid> },
     { field: 'warrantyMonths', headerName: 'گارانتی (ماه)', width: sizeConverter(100, 'width') },
     { field: 'responseHoursProvinceCenter', headerName: 'پاسخ مرکز (ساعت)', width: sizeConverter(120, 'width') },
+    { field: 'thursdayStart', headerName: 'پنجشنبه', width: sizeConverter(150, 'width'), valueGetter: (r) => !r.separateThursdayHours ? 'مانند روزهای عادی' : r.thursdayStart === r.thursdayEnd ? 'تعطیل' : r.thursdayStart?.slice(0, 5) + ' تا ' + r.thursdayEnd?.slice(0, 5) },
+    { field: 'partChangeHours', headerName: 'تمدید قطعه (ساعت)', width: sizeConverter(145, 'width') },
     { field: 'responseHoursOtherCities', headerName: 'پاسخ شهرها (ساعت)', width: sizeConverter(120, 'width') },
     {
       field: 'isActive',
@@ -267,7 +298,7 @@ function ContractsList({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
         }}
         isLoadingExtra={customers.isLoading}
         addDefaultValue={{
-          isActive: true, warrantyStartMode: 1, periodicVisitStartMode: 1, workDayStart: '08:00', workDayEnd: '16:00',
+          isActive: true, warrantyStartMode: 1, periodicVisitStartMode: 1, workDayStart: '08:00', workDayEnd: '16:00', thursdayStart: '08:00', thursdayEnd: '12:00', partChangeHours: 0,
         }}
         cardTitle={(r) => `${r.contractNo} - ${r.name}`}
         cardDescription={(r) => [r.customerName, r.warrantyMonths ? `گارانتی ${r.warrantyMonths} ماه` : ''].filter(Boolean).join(' - ')}

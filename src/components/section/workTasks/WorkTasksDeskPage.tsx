@@ -265,7 +265,7 @@ export default function WorkTasksDeskPage({
                 boxSizing: 'border-box',
                 display: 'flex',
                 flexDirection: 'column',
-                height: isMobile ? `calc(100dvh - ${MOBILE_CONTENT_OFFSET}px)` : 'calc(100dvh - 100px)',
+                height: isMobile ? `calc(100dvh - ${MOBILE_CONTENT_OFFSET}px)` : '100%',
                 // موبایل: کل صفحه اسکرول می‌خورد (layout والد اسکرول ندارد، پس خود این Box اسکرول‌کننده است)
                 // دسکتاپ: صفحه ثابت است و فقط لیست کارت‌ها اسکرول می‌شود
                 overflowY: isMobile ? 'auto' : 'visible',
@@ -422,9 +422,8 @@ export default function WorkTasksDeskPage({
                     sx={(theme) => ({
                         display: 'flex',
                         flexDirection: 'column',
-                        flex: 'none',
-                        height: 'auto',
-                        minHeight: 'auto',
+                        flex: isMobile ? 'none' : 1,
+                        minHeight: isMobile ? 'auto' : 180,
                         border: '1px solid',
                         borderColor: alpha(theme.palette.divider, 0.55),
                         borderRadius: isMobile ? 3 : 3.5,
@@ -487,7 +486,6 @@ export default function WorkTasksDeskPage({
                         sx={(theme) => ({
                             flex: isMobile ? 'none' : 1,
                             minHeight: isMobile ? 'auto' : 0,
-                            maxHeight: isMobile ? 'none' : { xs: '56vh', sm: '60vh', lg: 'calc(100dvh - 320px)' },
                             overflowY: isMobile ? 'visible' : 'auto',
                             overscrollBehavior: 'contain',
                             px: isMobile ? 1 : { xs: 1.25, sm: 2 },

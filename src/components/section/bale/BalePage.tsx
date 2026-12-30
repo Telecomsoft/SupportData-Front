@@ -72,7 +72,7 @@ const BalePage = ({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) => {
     const card = { borderRadius: 3, border: '1px solid', borderColor: 'divider' } as const
 
     return (
-        <Box sx={{ width: '100%', p: { xs: 1, md: 1 }, pb: 10 }}>
+        <Box sx={{ width: '100%', p: 1, pb: { xs: 10, lg: 1 }, height: { lg: '100%' }, display: 'flex', flexDirection: 'column' }}>
             <Stack direction="row" alignItems="center" justifyContent="space-between" flexWrap="wrap" gap={1} sx={{ mb: 2 }}>
                 <Box>
                     <Typography variant="h6" fontWeight={700}>ربات بله</Typography>
@@ -89,9 +89,9 @@ const BalePage = ({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) => {
                 </Stack>
             </Stack>
 
-            <Grid container spacing={2} alignItems="flex-start">
-                <Grid size={{ xs: 12, lg: canSend ? 8 : 12 }}>
-                    <Paper elevation={0} sx={{ ...card, overflow: 'hidden' }}>
+            <Grid container spacing={2} alignItems="flex-start" sx={{ flex: { lg: 1 }, minHeight: 0 }}>
+                <Grid size={{ xs: 12, lg: canSend ? 8 : 12 }} sx={{ height: { lg: 1 } }}>
+                    <Paper elevation={0} sx={{ ...card, overflow: 'hidden', height: { lg: 1 }, display: 'flex', flexDirection: 'column', '& > :not(.MuiTableContainer-root)': { flexShrink: 0 } }}>
                         <Stack direction={{ xs: 'column', sm: 'row' }} gap={1.5} alignItems={{ sm: 'center' }} sx={{ p: 2, borderBottom: '1px solid', borderColor: 'divider' }}>
                             <StyledTextField size="small" label="جستجوی کاربر" value={search} onChange={(e) => setSearch(e.target.value)} sx={{ flex: 1, maxWidth: { sm: 320 } }} />
                             <Stack direction="row" gap={1}>
@@ -100,7 +100,7 @@ const BalePage = ({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) => {
                                 ))}
                             </Stack>
                         </Stack>
-                        <TableContainer sx={{ maxHeight: 'calc(100vh - 330px)', minHeight: 200 }}>
+                        <TableContainer sx={{ maxHeight: { xs: '55vh', lg: 'none' }, flex: { lg: 1 }, overflow: 'auto', minHeight: 0 }}>
                             <Table stickyHeader sx={{ '& .MuiTableCell-head': { fontWeight: 700, bgcolor: 'background.paper', whiteSpace: 'nowrap' }, '& .MuiTableCell-root': { py: 1 } }}>
                                 <TableHead>
                                     <TableRow>

@@ -98,7 +98,7 @@ const PeriodicVisitsPage = ({ snackbarOpen }: { snackbarOpen: snackbarOpenType }
     const card = { borderRadius: 3, border: '1px solid', borderColor: 'divider' } as const
 
     return (
-        <Box sx={{ width: '100%', p: { xs: 1, md: 1 }, pb: 10 }}>
+        <Box sx={{ width: '100%', containerType: 'inline-size', p: 1, pb: { xs: 10, md: 1 }, height: { xs: 'calc(100dvh - 112px)', sm: 'auto', md: '100%' }, overflowY: { xs: 'auto', sm: 'visible' }, '& > *': { flexShrink: 0 }, display: 'flex', flexDirection: 'column' }}>
             <Stack direction="row" alignItems="center" justifyContent="space-between" flexWrap="wrap" gap={1.5} sx={{ mb: 2 }}>
                 <Box>
                     <Typography variant="h6" fontWeight={700}>بازدیدهای دوره‌ای</Typography>
@@ -130,7 +130,7 @@ const PeriodicVisitsPage = ({ snackbarOpen }: { snackbarOpen: snackbarOpenType }
                 </Alert>
             )}
 
-            <Paper elevation={0} sx={{ ...card, overflow: 'hidden' }}>
+            <Paper elevation={0} sx={{ ...card, overflow: 'hidden', display: 'flex', flexDirection: 'column', flex: { md: '1 0 310px' }, '& > :not(.MuiTableContainer-root)': { flexShrink: 0 } }}>
                 <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ px: 1, borderBottom: '1px solid', borderColor: 'divider' }}>
                     <Tab value="plan" label="برنامه" />
                     <Tab value="runs" label="سابقه‌ی اجرا" />
@@ -138,26 +138,36 @@ const PeriodicVisitsPage = ({ snackbarOpen }: { snackbarOpen: snackbarOpenType }
 
                 {tab === 'plan' ? (
                     <>
-                        <Stack direction={{ xs: 'column', md: 'row' }} gap={1.5} alignItems={{ md: 'center' }} flexWrap="wrap" sx={{ p: 2, borderBottom: '1px solid', borderColor: 'divider' }}>
+                        <Box sx={{
+                            display: 'grid', alignItems: 'end', gap: 1.5, p: 1.5,
+                            borderBottom: '1px solid', borderColor: 'divider',
+                            gridTemplateColumns: {
+                                xs: 'minmax(0, 1fr)',
+                                sm: 'repeat(2, minmax(0, 1fr))',
+                                md: 'minmax(0, 1.2fr) minmax(0, 1fr) minmax(160px, .65fr)',
+                            },
+                            '& > *': { width: '100%', minWidth: 0 },
+                            '& > :first-child': { gridColumn: { sm: '1 / -1', md: 'auto' } },
+                        }}>
                             <TextFieldComp label="جستجو" textFieldProps={{ size: 'small', value: search }}
-                                onChange={e => { setSearch(e.target.value); setPage(0) }} sx={{ width: { md: 220 } }} />
+                                onChange={e => { setSearch(e.target.value); setPage(0) }} />
                             <TextFieldComp label="قرارداد" textFieldProps={{ select: true, size: 'small', value: contract }}
-                                onChange={e => { setContract(e.target.value === '' ? '' : Number(e.target.value)); setPage(0) }} sx={{ minWidth: 200 }}>
+                                onChange={e => { setContract(e.target.value === '' ? '' : Number(e.target.value)); setPage(0) }}>
                                 <MenuItem value="">همه‌ی قراردادها</MenuItem>
                                 {contracts.map(([id, name]) => <MenuItem key={id} value={id}>{name}</MenuItem>)}
                             </TextFieldComp>
                             <TextFieldComp label="نمایش تا" textFieldProps={{ select: true, size: 'small', value: look }}
-                                onChange={e => { setLook(Number(e.target.value)); setPage(0) }} sx={{ minWidth: 150 }}>
+                                onChange={e => { setLook(Number(e.target.value)); setPage(0) }}>
                                 {[30, 60, 120, 200].map((d) => <MenuItem key={d} value={d}>{num(d)} روز آینده</MenuItem>)}
                             </TextFieldComp>
-                            <Stack direction="row" gap={1} flexWrap="wrap">
+                            <Stack direction="row" gap={1} flexWrap="wrap" sx={{ gridColumn: '1 / -1' }}>
                                 <Chip label={`همه (${num(inContract.length)})`} clickable color={filter === 0 ? 'primary' : 'default'} variant={filter === 0 ? 'filled' : 'outlined'} onClick={() => { setFilter(0); setPage(0) }} />
                                 {[CREATE, UPCOMING, GENERATED, EXISTING].map((s) => (
                                     <Chip key={s} label={`${STATUS[s].label} (${num(count(s))})`} clickable color={filter === s ? 'primary' : 'default'} variant={filter === s ? 'filled' : 'outlined'} onClick={() => { setFilter(s); setPage(0) }} />
                                 ))}
                             </Stack>
-                        </Stack>
-                        <TableContainer sx={{ maxHeight: 'calc(100vh - 430px)', minHeight: 200 }}>
+                        </Box>
+                        <TableContainer sx={{ flex: { md: 1 }, overflow: 'auto', minHeight: 140, maxHeight: { xs: '55vh', md: 'none' } }}>
                             <Table stickyHeader sx={{ '& .MuiTableCell-head': { fontWeight: 700, bgcolor: 'background.paper', whiteSpace: 'nowrap' }, '& .MuiTableCell-root': { py: 1 } }}>
                                 <TableHead>
                                     <TableRow>
@@ -197,7 +207,7 @@ const PeriodicVisitsPage = ({ snackbarOpen }: { snackbarOpen: snackbarOpenType }
                             onRowsPerPageChange={(e) => { setPer(Number(e.target.value)); setPage(0) }} rowsPerPageOptions={[25, 50, 100]} labelRowsPerPage="تعداد در صفحه" />
                     </>
                 ) : (
-                    <TableContainer sx={{ maxHeight: 'calc(100vh - 330px)', minHeight: 200 }}>
+                    <TableContainer sx={{ flex: { md: 1 }, overflow: 'auto', minHeight: 140, maxHeight: { xs: '55vh', md: 'none' } }}>
                         {runs.isLoading ? <Box sx={{ display: 'grid', placeItems: 'center', py: 6 }}><CustomCircularProgress thickness={2} size={36} /></Box> : (
                             <Table stickyHeader sx={{ '& .MuiTableCell-head': { fontWeight: 700, bgcolor: 'background.paper', whiteSpace: 'nowrap' }, '& .MuiTableCell-root': { py: 1 } }}>
                                 <TableHead>

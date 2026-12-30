@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { Skeleton } from '@mui/material'
 import Grid from '@mui/material/Grid2'
-import SvgComponent from '@utility/SvgComponent'
 import Logo from 'src/components/general/Logo'
 import { sizeConverter } from '@utility/sizeConverter'
 import getEndpoint from '@utility/getEndPoint.ts'
@@ -96,13 +95,7 @@ const ImageComponent = ({
             />
          )}
          {!loading && loadError && (
-            <SvgComponent
-               style={{ padding: sizeConverter(6, 'space') }}
-               height={0.9 * (height || 0)}
-               width={0.9 * (width || 0)}
-               icon={Logo}
-               color={'#fff'}
-            />
+            <Logo size={0.9 * Math.min(height || 64, width || 64)} tile />
          )}
       </Grid>
    )

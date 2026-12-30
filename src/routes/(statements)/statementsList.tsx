@@ -123,7 +123,6 @@ function StatementsList({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
                 <Box sx={{ width: '100%' }}>
                     {filterBar}
                     <TelecomDataGrid
-                        height={sizeConverter(540, 'height')}
                         data={items}
                         loading={list.isFetching}
                         serverData={{ totalDataCount: total, maxRowInPage: PAGE_SIZE, currentPage: page }}

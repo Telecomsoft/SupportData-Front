@@ -179,7 +179,7 @@ const TreeWrapperItem = ({
         }
     > = {
         layout: {
-            height: sizeConverter(childrenSinkLogic ? 34 : 42, 'height'),
+            height: childrenSinkLogic ? 34 : 'clamp(36px, 4.25vh, 44px)',
             fontStyle: childrenSinkLogic ? 'subItem' : 'subHeader',
             iconSize: sizeConverter(childrenSinkLogic ? 16 : 20),
         },
@@ -217,24 +217,22 @@ const TreeWrapperItem = ({
                         cursor: 'pointer',
                         color: treeStyle === 'layout' ? 'white.0' : 'black.1',
                         ...(selected?.[valueKey] === data?.[valueKey] && {
-                            backgroundColor: treeStyle === 'layout' ? 'rgba(255, 255, 255, 0.25)' : 'primary.main',
+                            backgroundColor: treeStyle === 'layout' ? '#106C68' : 'primary.main',
+                            ...(treeStyle === 'layout' && {
+                                backgroundImage: 'linear-gradient(110deg, #106462, #117771)',
+                                boxShadow: 'inset 0 0 0 1px #ffffff20, 0 3px 8px #081C2926',
+                                '&::before': {
+                                    content: '""', position: 'absolute', insetInlineStart: 0, top: '25%',
+                                    height: '50%', width: 3, borderRadius: 3, bgcolor: '#90F2DE',
+                                },
+                            }),
                             color: 'white.0',
                         }),
-                        ...(treeStyle === 'layout' &&
-                            !!data?.children && {
-                                borderBottomColor: 'white.0',
-                                borderBottomStyle: 'solid',
-                                borderBottomWidth: sizeConverter(1),
-                                ...(index === 0 && {
-                                    borderTopColor: 'white.0',
-                                    borderTopStyle: 'solid',
-                                    borderTopWidth: sizeConverter(1),
-                                }),
-                            }),
+                        ...(treeStyle === 'layout' && { position: 'relative', borderRadius: '10px', my: '1px', px: '4px', '& svg': { color: selected?.[valueKey] === data?.[valueKey] ? '#FFFFFF' : '#B6D6DF' } }),
 
                         '&:hover': {
                             ...(!(selected?.[valueKey] === data?.[valueKey]) && {
-                                backgroundColor: treeStyle === 'layout' ? 'rgba(255, 255, 255, 0.25)' : 'primary.main',
+                                backgroundColor: treeStyle === 'layout' ? 'rgba(255,255,255,.09)' : 'primary.main',
                                 color:'white.0' ,
                             }),
                         },

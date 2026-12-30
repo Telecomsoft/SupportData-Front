@@ -1,143 +1,63 @@
-import { FC, useState } from 'react'
-import Grid from '@mui/material/Grid2'
+import { useState } from 'react'
+import { Avatar, Box, ButtonBase, Divider, Menu, MenuItem, Typography } from '@mui/material'
+import Cookies from 'js-cookie'
+import KeyboardArrowUp from '@mui/icons-material/KeyboardArrowUp'
+import { snackbarOpenType } from '@type/snackbarOpen'
 import LayoutBreadcrumbs from './LayoutBreadcrumbs '
-import { sizeConverter } from '@src/utility/sizeConverter'
+
 import LogoutIcon from '@mui/icons-material/Logout'
 
 
-// import SuspendDialog from '@components/general/SuspendDialog'
+
 import { withSnackbar } from '@components/hoc/withSnackbar.tsx'
 import { logout } from '@utility/session'
 import SmartToyIcon from '@mui/icons-material/SmartToyOutlined'
 import LockResetIcon from '@mui/icons-material/LockReset'
 import ChangePasswordDialog from './ChangePasswordDialog'
 import BaleLinkDialog from '@components/section/bale/BaleLinkDialog'
-import { Button } from '@mui/material'
-// import TextFieldComp from '@components/general/hookFromInputs/TextFieldComp'
-// import CustomPassword from '@components/section/users/CustomPassword'
 
-// const GeneralDialog = lazy(() => import('@components/general/GeneralDialog.tsx'))
-
-
-// const NEW_PASSWORD = [
-//    {
-//       label: 'رمز عبور فعلی',
-//       value: 'password',
-//       kind: 'textField',
-//       size: 12,
-//       component: TextFieldComp,
-//    },
-//    {
-//       value: 'newPassword',
-//       kind: 'textField',
-//       type: 'password',
-//       size: 12,
-//       component: CustomPassword,
-//    },
-// ]
-
-const LayoutTopHeader: FC = ({ snackbarOpen }: any) => {
-   const [passwordOpen, setPasswordOpen] = useState(false)
-   const [baleOpen, setBaleOpen] = useState(false)
-   // const [openDialog, setOpenDialog] = useState<Record<string, 'add' | 'edit' | null>>({
-   //    passwordAdd: null,
-   // })
-
-   const handleLogout = logout
-
-   return (
-      <Grid
-         container
-         size={12}
-         alignItems="center"
-         justifyContent="space-between"
+function AccountMenu({ expanded, snackbarOpen }: { expanded: boolean; snackbarOpen?: snackbarOpenType }) {
+   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
+   const [dialog, setDialog] = useState<'password' | 'bale' | null>(null)
+   const name = Cookies.get('userName') || 'کاربر'
+   const close = () => setAnchor(null)
+   return <>
+      <ButtonBase aria-label="حساب کاربری" aria-haspopup="menu" aria-expanded={!!anchor}
+         onClick={event => setAnchor(event.currentTarget)}
          sx={{
-            height: '8%',
-            position: 'sticky',
-            top: 0,
-            px: sizeConverter(15, 'space'),
-         }}
-      >
+            alignSelf: 'center', width: expanded ? '92%' : '100%', flexShrink: 0,
+            my: 1.5, gap: 1.25, px: expanded ? 1.25 : 0, minHeight: 66,
+            color: '#FFFFFF', bgcolor: '#24465B', border: '1px solid #426176', borderRadius: '13px',
+            transition: 'background-color .15s, border-color .15s',
+            '&:hover, &.Mui-focusVisible, &[aria-expanded=true]': { bgcolor: '#30566A', borderColor: '#74D7C6' },
+         }}>
+         <Avatar sx={{ bgcolor: '#BDEBE1', color: '#124C4D', width: expanded ? 40 : 32, height: expanded ? 40 : 32,
+            fontSize: 17, fontFamily: 'yekanBold', border: '2px solid #E1FFF8' }}>
+            {name.charAt(0).toUpperCase()}
+         </Avatar>
+         {expanded && <>
+            <Box component="span" sx={{ flex: 1, minWidth: 0, textAlign: 'start' }}>
+               <Typography component="span" noWrap sx={{ display: 'block', color: '#FFFFFF', fontFamily: 'yekanBold', fontSize: 15 }}>
+                  <bdi>{name}</bdi>
+               </Typography>
+               <Typography component="span" noWrap sx={{ display: 'block', color: '#C4DFE9', fontSize: 12 }}>حساب کاربری</Typography>
+            </Box>
+            <KeyboardArrowUp sx={{ color: '#C4DFE9', transition: 'transform .2s', transform: anchor ? 'rotate(180deg)' : 'none' }} />
+         </>}
+      </ButtonBase>
+      <Menu anchorEl={anchor} open={!!anchor} onClose={close}
+         anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
+         transformOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+         slotProps={{ paper: { sx: { borderRadius: 3, boxShadow: '0 10px 40px #142F4230', '& .MuiMenuItem-root': { gap: 1.5, py: 1.25 } } } }}>
          <LayoutBreadcrumbs />
-         {/* <HeaderLogo /> */}
-         <Grid container size="auto" alignItems="center" columnGap={sizeConverter(8, 'spaceX')}>
-            <Button variant="main" onClick={() => setBaleOpen(true)} sx={{ mt: sizeConverter(2, 'spaceY'), gap: 1 }}>
-               <SmartToyIcon sx={{ width: sizeConverter(15), height: sizeConverter(15) }} />
-               ارتباط با بله
-            </Button>
-            <Button variant="main" onClick={() => setPasswordOpen(true)} sx={{ mt: sizeConverter(2, 'spaceY'), gap: 1 }}>
-               <LockResetIcon sx={{ width: sizeConverter(15), height: sizeConverter(15) }} />
-               تغییر رمز عبور
-            </Button>
-            <Grid
-            container
-            alignItems="center"
-            columnGap={sizeConverter(5, 'space')}
-            sx={{
-               cursor: 'pointer',
-               borderRadius: sizeConverter(4, 'radius'),
-               position: 'relative',
-            }}
-            // onClick={handleMenuClick}
-            onClick={handleLogout}
-         >
-            <Grid
-               container
-               sx={{
-                  zIndex: 2,
-                  position: 'absolute',
-                  transition: 'all 0.2s ease-in-out',
-                  borderRadius: sizeConverter(4, 'radius'),
-                  background: `linear-gradient(0deg, rgb(49, 111, 109, 1) 0%, rgb(49, 111, 109, 0.4) 0%)`,
-                  top: 0,
-                  left: 0,
-                  width: 1,
-                  height: 1,
-                  opacity: 0,
-                  // '&:hover': {
-                  //    opacity: 1,
-                  // },
-               }}
-            />
-            <Button
-               // onClick={handleLogout}
-               variant="main"
-               sx={{ width: '100%', position: 'relative', cursor: 'pointer', mt: sizeConverter(2, 'spaceY') }}
-            >
-               خروج
-               <LogoutIcon
-                  sx={{
-                     width: sizeConverter(15),
-                     height: sizeConverter(15),
-                     right: sizeConverter(10),
-                     position: 'absolute',
-                  }}
-               />
-            </Button>
-         </Grid>
-         </Grid>
-         <ChangePasswordDialog open={passwordOpen} close={() => setPasswordOpen(false)} snackbarOpen={snackbarOpen} />
-         <BaleLinkDialog open={baleOpen} close={() => setBaleOpen(false)} snackbarOpen={snackbarOpen} />
-
-
-         {/* <Suspense fallback={<SuspendDialog />}>
-            {openDialog.passwordAdd && (
-               <GeneralDialog
-                  width={sizeConverter(350, 'width')}
-                  title={'رمز عبور جدید'}
-                  array={NEW_PASSWORD}
-                  defaultValue={{}}
-                  editEndpoint={'api/Main/ChangePass'}
-                  createEndpoint={'api/Main/ChangePass'}
-                  snackbarOpen={snackbarOpen}
-                  staticServerData={{ userName: 'admin' }}
-                  open={openDialog.passwordAdd}
-                  close={() => setOpenDialog((prev) => ({ ...prev, passwordAdd: null }))}
-               />
-            )}
-         </Suspense> */}
-      </Grid>
-   )
+         <Divider />
+         <MenuItem onClick={() => { close(); setDialog('bale') }}><SmartToyIcon fontSize="small" />ارتباط با بله</MenuItem>
+         <MenuItem onClick={() => { close(); setDialog('password') }}><LockResetIcon fontSize="small" />تغییر رمز عبور</MenuItem>
+         <MenuItem sx={{ color: 'error.main' }} onClick={logout}><LogoutIcon fontSize="small" />خروج</MenuItem>
+      </Menu>
+      <ChangePasswordDialog open={dialog === 'password'} close={() => setDialog(null)} snackbarOpen={snackbarOpen} />
+      <BaleLinkDialog open={dialog === 'bale'} close={() => setDialog(null)} snackbarOpen={snackbarOpen} />
+   </>
 }
 
-export default withSnackbar(LayoutTopHeader)
+export default withSnackbar(AccountMenu)

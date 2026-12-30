@@ -291,7 +291,7 @@ export default function MobileErrorCard({
                                 </Grid>
                             </Grid>
 
-                            {/* بانک */}
+                            {/* مشتری */}
                             <Box
                                 sx={{
                                     display: 'flex',
@@ -309,7 +309,7 @@ export default function MobileErrorCard({
                                         whiteSpace: 'nowrap',
                                     }}
                                 >
-                                    بانک :
+                                    مشتری :
                                 </Typography>
 
                                 <Typography
@@ -322,7 +322,7 @@ export default function MobileErrorCard({
                                         overflowWrap: 'anywhere',
                                     }}
                                 >
-                                    {subtitle?.length > 0 ? subtitle : 'همه بانک ها'}
+                                    {subtitle?.length > 0 ? subtitle : 'همه مشتریان'}
                                 </Typography>
                             </Box>
                         </Box>

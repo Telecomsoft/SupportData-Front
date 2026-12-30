@@ -1,125 +1,24 @@
-// import { Typography } from '@mui/material'
-// import Grid from '@mui/material/Grid2'
-// import { sizeConverter } from '@utility/sizeConverter'
-// import { Dispatch, SetStateAction, useMemo } from 'react'
-// import { LAYOUT_SIDEBAR_DATA } from '@data/layout-sidebar-data'
-// import TreeWrapper from '@components/general/tree/TreeWrapper'
-// // import logo from 'public/images/Vendinextwhite.png'
-// // import logoshort from 'public/images/Vendinextwhite-thick.png'
-// import HeadsetMicIcon from '@mui/icons-material/HeadsetMic';
-// type SidebarLayoutProp = {
-//    setIsOpen: Dispatch<SetStateAction<boolean>>
-//    isOpen: boolean
-// }
-
-// const SidebarLayout = ({ setIsOpen, isOpen }: SidebarLayoutProp) => {
-
-//    const tree = useMemo(() => {
-//       // var filtered = LAYOUT_SIDEBAR_DATA.map((item) => {
-//       //    return { ...item, children: item.children?.filter((x) => permissions?.data?.value?.find((p) => p?.id == x.accessID)) }
-//       // })
-//       // const filtered = LAYOUT_SIDEBAR_DATA?.filter((item) => item.children?.length > 0)
-//       return LAYOUT_SIDEBAR_DATA
-//    }, [LAYOUT_SIDEBAR_DATA])
-
-
-//    const handleToggleSidebar = () => {
-//       setIsOpen((prev: boolean) => !prev)
-//    }
-
-//    return (
-//       <Grid
-//          container
-//          size={12}
-//          sx={{
-//             bgcolor: 'primary.main',
-//             height: 1,
-//          }}
-//       >
-//          <Grid container size={12} sx={{ height: '100%' }} alignContent={'flex-start'} justifyContent={'center'}>
-//             <Grid
-//                container
-//                size={12}
-//                onClick={handleToggleSidebar}
-//                justifyContent={'center'}
-//                alignItems={'center'}
-//                sx={{
-//                   flexWrap: 'nowrap',
-//                   height: '10%',
-//                   cursor: 'pointer',
-//                }}
-//             >
-
-//                {/* 
-//                <SvgComponent
-//                   width={sizeConverter(45)}
-//                   height={sizeConverter(45)}
-//                   icon={Vendinext}
-//                   color={theme.palette.white['1']}
-//                   style={{ marginLeft: sizeConverter(8) }}
-//                /> */}
-//                <Typography
-//                variant={'header'}
-//                   sx={{
-//                      color: 'white.1',
-//                      fontFamily: 'yekanBold',
-//                      fontSize: sizeConverter(16),
-//                   }}
-//                ><Grid>
-//                      <HeadsetMicIcon sx={{
-//                         fontSize: sizeConverter(20),
-//                      }} />
-//                   </Grid>
-//                   {isOpen ? 'KIOSK SUPPORT INFO ' : "K-S-I"}
-//                </Typography>
-
-//             </Grid>
-//             <Grid
-//                container
-//                sx={{
-//                   width: 1,
-//                   height: sizeConverter(660, 'height'),
-//                   color: 'white',
-//                   overflowY: 'auto',
-//                   overflowX: 'hidden',
-//                }}
-//             >
-//                <Grid container alignContent={'flex-start'}>
-//                   <TreeWrapper treeHeight={'auto'} data={tree} isFullWidth={isOpen} treeStyle={'layout'} childrenSink={true} />
-//                </Grid>
-//             </Grid>
-//             <Grid container justifyContent={'center'} alignItems={'center'}>
-//                {isOpen && (
-//                   <Typography
-//                      noWrap
-//                      variant={'caption'}
-//                      sx={{
-//                         color: 'white.1',
-//                         fontFamily: 'yekanBold',
-//                         px: sizeConverter(6, 'space'),
-//                         py: sizeConverter(12, 'space'),
-//                      }}
-//                   >
-//                      Powered by Telecomsoft
-//                   </Typography>
-//                )}
-//             </Grid>
-//          </Grid>
-//       </Grid>
-//    )
-// }
-
-// export default SidebarLayout
+import AccountMenu from './LayoutTopHeader'
 
 import { Dispatch, SetStateAction, useMemo } from 'react';
 import Grid from '@mui/material/Grid2';
 import { Typography } from '@mui/material';
-import HeadsetMicIcon from '@mui/icons-material/HeadsetMic';
+import Logo from '../general/Logo';
 import { sizeConverter } from '@utility/sizeConverter';
 import { LAYOUT_SIDEBAR_DATA } from '@src/data/layout-sidebar-data';
 import TreeWrapper from '@components/general/tree/TreeWrapper';
 import { useAccessCheck } from '@src/utility/accessCheck';
 import { filterNavigationByAccess } from '@components/mobile/utils/navigationAccess';
+
+import ViewKanbanIcon from '@mui/icons-material/ViewKanban';
+
+const sections = [
+   { title: '', items: ['dashboard', 'reportsList'] },
+   { title: 'عملیات پشتیبانی', items: ['workTasksDesk', 'workTasksList', 'errorsList', 'periodicVisits'] },
+   { title: 'تجهیزات و قطعات', items: ['kiosksList', 'repairsList', 'partTransfersList'] },
+   { title: 'مشتریان و امور مالی', items: ['customers', 'statementsList'] },
+   { title: 'مدیریت سامانه', items: ['baseData', 'devicesList', 'systemSettings'] },
+]
 
 type SidebarLayoutProp = {
    setIsOpen: Dispatch<SetStateAction<boolean>>;
@@ -130,38 +29,42 @@ const SidebarLayout = ({ setIsOpen, isOpen }: SidebarLayoutProp) => {
    const { accessCheck } = useAccessCheck();
 
 
-   const tree = useMemo(
-      () =>
-         filterNavigationByAccess(
-            LAYOUT_SIDEBAR_DATA,
-            accessCheck
-         ),
-      [accessCheck]
-   )
+   const tree = useMemo(() => {
+      const visible = filterNavigationByAccess(LAYOUT_SIDEBAR_DATA, accessCheck)
+      const byId = new Map(visible.map(item => [item.value, item]))
+      const grouped = sections.flatMap(({ title, items }) => {
+         const rows = items.map(id => byId.get(id)).filter(Boolean)
+         return rows.map((row, index) => {
+            byId.delete(row.value)
+            return {
+               ...row,
+               ...(row.value === 'workTasksDesk' && { icon: ViewKanbanIcon }),
+               ...(row.value === 'workTasksList' && { name: 'فعالیت‌ها' }),
+               ...(row.value === 'errorsList' && { name: 'خطاها' }),
+               sectionTitle: index === 0 ? title : undefined,
+            }
+         })
+      })
+      return [...grouped, ...byId.values()]
+   }, [accessCheck])
 
    return (
-      <Grid container size={12} sx={{ bgcolor: 'primary.main', height: 1 }}>
-         <Grid container size={12} sx={{ height: '100%' }} alignContent={'flex-start'} justifyContent={'center'}>
-            <Grid container size={12} onClick={() => setIsOpen(p => !p)} justifyContent={'center'} alignItems={'center'} sx={{ flexWrap: 'nowrap', height: '10%', cursor: 'pointer' }}>
-               <Typography variant={'header'} sx={{ color: 'white.1', fontFamily: 'yekanBold', fontSize: sizeConverter(16) }}>
-                  <HeadsetMicIcon sx={{ fontSize: sizeConverter(20), mr: 1 }} />
+      <Grid container size={12} sx={{ background: 'linear-gradient(165deg, #193D51, #142F42 48%, #102839)', height: '100dvh' }}>
+         <Grid container size={12} sx={{ height: '100%', flexDirection: 'column', flexWrap: 'nowrap' }} alignContent={'flex-start'} justifyContent={'center'}>
+            <Grid container size={12} onClick={() => setIsOpen(p => !p)} justifyContent={'center'} alignItems={'center'} sx={{ flexWrap: 'nowrap', height: 64, mb: 1, borderBottom: '1px solid #ffffff1f', flexShrink: 0, cursor: 'pointer' }}>
+               <Typography variant={'header'} sx={{ display: 'flex', alignItems: 'center', gap: 1, color: 'white.1', fontFamily: 'yekanBold', fontSize: sizeConverter(16) }}>
+                  <Logo size={36} tile />
                   {isOpen ? 'KIOSK SUPPORT ' : ""}
                </Typography>
             </Grid>
 
-            <Grid container sx={{ width: 1, height: sizeConverter(660, 'height'), color: 'white', overflowY: 'auto', overflowX: 'hidden' }}>
+            <Grid container sx={{ width: 1, flex: 1, minHeight: 0, justifyContent: 'center', color: 'white', overflowY: 'auto', overflowX: 'hidden' }}>
                <Grid container size={11} alignContent={'flex-start'}>
                   <TreeWrapper treeHeight={'auto'} data={tree} isFullWidth={isOpen} treeStyle={'layout'} childrenSink={true} />
                </Grid>
             </Grid>
 
-            <Grid container justifyContent={'center'} alignItems={'center'}>
-               {isOpen && (
-                  <Typography noWrap variant={'caption'} sx={{ color: 'white.1', fontFamily: 'yekanBold', px: 2, py: 3 }}>
-                     Powered by Telecomsoft
-                  </Typography>
-               )}
-            </Grid>
+            <AccountMenu expanded={isOpen} />
          </Grid>
       </Grid>
    );

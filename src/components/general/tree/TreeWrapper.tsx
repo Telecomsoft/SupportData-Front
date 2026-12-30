@@ -167,7 +167,7 @@
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-import { memo, useEffect, useState } from 'react'
+import { Fragment, memo, useEffect, useState } from 'react'
 import { DataType } from '@src/data/layout-sidebar-data'
 import TreeWrapperItem from '@components/general/tree/TreeWrapperItem'
 import findInTree, { SearchResult } from '@utility/findInTree'
@@ -272,17 +272,23 @@ const TreeWrapper = ({
     <>
       {data?.length !== 0 ? (
         <>
-          {data?.map((item: DataType & { children?: DataType[] }, index: number) => {
+          {data?.map((item: DataType & { children?: DataType[]; sectionTitle?: string }, index: number) => {
             if (CustomListItemComponent) {
               return <CustomListItemComponent key={item.value} data={item} />
             } else {
               return (
-                <TreeWrapperItem
+                <Fragment key={item.value}>
+                  {treeStyle === 'layout' && item.sectionTitle && (
+                    <Grid size={12} sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1, mt: 1, mb: 0.25, minHeight: isFullWidth ? 21 : 4 }}>
+                      {isFullWidth && <Typography component="h2" sx={{ fontSize: 12, fontFamily: 'yekanMedium', color: '#93C8CA' }}>{item.sectionTitle}</Typography>}
+                      <Grid sx={{ flex: 1, borderTop: '1px solid #ffffff26' }} />
+                    </Grid>
+                  )}
+                  <TreeWrapperItem
                   expanded={expanded}
                   setExpanded={setExpanded}
                   selected={selected}
                   setSelected={setSelected}
-                  key={item.value}
                   data={item}
                   index={index}
                   isFullWidth={isFullWidth}
@@ -296,7 +302,8 @@ const TreeWrapper = ({
                   searchKey={searchKey}
                   isSearchParams={isSearchParams}
                   searchFilter={searchFilter}
-                />
+                  />
+                </Fragment>
               )
             }
           })}

@@ -62,7 +62,7 @@ const PartTransferDetailPage = ({ id, snackbarOpen }: { id: number; snackbarOpen
         <Box
             sx={{
                 width: '100%',
-                height: { xs: 'auto', md: 'calc(100vh - 120px)' },
+                height: { xs: 'auto', md: '100%' },
                 display: 'flex', flexDirection: 'column',
                 pb: isMobile ? 12 : 2, px: { xs: 2, md: 3 }, pt: 2, overflow: 'hidden',
             }}

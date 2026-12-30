@@ -211,7 +211,7 @@ function Permissions({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
           setOpenDialog={setOpenDialog}
         />
 
-        <Grid container size={9.4}>
+        <Grid container size={9.4} sx={{ height: 1 }}>
           <TelecomDataGrid
             loading={permissionRoles?.isLoading}
             title={'تخصیص دسترسی ها'}
@@ -238,6 +238,7 @@ function Permissions({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
       container
       size={12}
       justifyContent={'flex-start'}
+      className="permissions-page"
       columnGap={sizeConverter(6, 'spaceX')}
       sx={{
         height: isMobile ? '100dvh' : 'auto',

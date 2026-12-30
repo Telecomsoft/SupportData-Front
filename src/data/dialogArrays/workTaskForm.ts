@@ -3,6 +3,7 @@ import TextFieldComp from '@components/general/hookFromInputs/TextFieldComp'
 import AutoCompleteComp from '@components/general/hookFromInputs/AutoComplete'
 import SectionTitle from '@components/general/hookFromInputs/SectionTitle'
 import JalaliDatePicker from '@components/JalaliDatePicker'
+import CustomerErrorField from '@components/section/workTasks/CustomerErrorField'
 import KioskSearchField from '@components/section/workTasks/KioskSearchField'
 import { REQUIRED_VALIDATOR } from '@src/data/validators/validators'
 import WorkTaskAssigneeField from '@components/section/workTasks/WorkTaskAssigneePicker'
@@ -23,7 +24,7 @@ export const buildWorkTaskCreateForm = ({ isMobile, isCustomer, canAssign }: Opt
         { label: 'نوع دستورکار', value: 'workTaskType', kind: 'combo', type: 'choice', size: half, component: AutoCompleteComp, validators: { ...REQUIRED_VALIDATOR } },
         ...(isCustomer ? [] : [
             { label: 'وضعیت', value: 'state', kind: 'combo', type: 'choice', emptyValue: TASK_STATE.NEW, size: half, component: AutoCompleteComp } as DialogArrayType,
-            { label: 'مشکل گزارش شده از فهرست خطاها', value: 'errorIDs', autocompleteType: 'multiple', type: 'multiple', kind: 'combo', size: 12, component: AutoCompleteComp } as DialogArrayType,
+            { label: 'مشکل گزارش شده از فهرست خطاها', value: 'errorIDs', autocompleteType: 'multiple', type: 'multiple', kind: 'combo', size: 12, component: CustomerErrorField } as DialogArrayType,
             { label: 'مشتری (فقط وقتی کیوسک ندارد)', value: 'customerID', kind: 'combo', type: 'choice', size: half, component: AutoCompleteComp } as DialogArrayType,
             { label: 'زمان گزارش', value: 'reportedAt', type: 'date', kind: 'textField', size: half, component: JalaliDatePicker, defaultToNow: true, includeTime: true } as DialogArrayType,
         ]),

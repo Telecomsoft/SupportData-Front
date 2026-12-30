@@ -53,7 +53,9 @@ function KiosksList({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
     const page = serverCtrl?.currentPage ?? 1
     // The server pages and filters: this is the exact body of POST api/Kiosk/ListKiosks (KioskFilter)
     const body = useMemo(() => ({
-        serial: serverCtrl?.globalFilter || null,
+        serial: serverCtrl?.globalFilter?.trim() || null,
+        contractID: filter.contract?.id ?? null,
+        hasWarranty: filter.hasWarranty,
         customerID: filter.customer?.id ?? null,
         cityID: filter.city?.id ?? null,
         kioskModelID: filter.model?.id ?? null,
@@ -120,7 +122,7 @@ function KiosksList({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
                 // ---------------- mobile: search + cards + "load more" ----------------
                 <Box sx={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', overflowY: 'auto', pb: 26, gap: 1.5 }}>
                     <TextField size="small" placeholder="جستجوی سریال" value={mobileSearch} onChange={(e) => setMobileSearch(e.target.value)} />
-                    <KioskFilterBar value={filter} onChange={changeFilter} customers={lookups.options.customerID} cities={lookups.options.cityID} models={lookups.options.kioskModelID} />
+                    <KioskFilterBar value={filter} onChange={changeFilter} customers={lookups.options.customerID} contracts={lookups.options.contractID} cities={lookups.options.cityID} models={lookups.options.kioskModelID} />
                     {mobileItems.map((k) => <KioskMobileCard key={k.id} kiosk={k} onOpen={() => open(k.id)} />)}
                     {mobileItems.length < total && (
                         <Button onClick={() => setServerCtrl((prev) => ({ ...prev, currentPage: page + 1 }))} disabled={list.isFetching}>بیشتر</Button>
@@ -133,11 +135,11 @@ function KiosksList({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
             ) : (
                 // ---------------- desktop: filter bar + server-paged grid ----------------
                 <Box sx={{ width: '100%' }}>
-                    <KioskFilterBar value={filter} onChange={changeFilter} customers={lookups.options.customerID} cities={lookups.options.cityID} models={lookups.options.kioskModelID} />
+                    <KioskFilterBar value={filter} onChange={changeFilter} customers={lookups.options.customerID} contracts={lookups.options.contractID} cities={lookups.options.cityID} models={lookups.options.kioskModelID} />
                     <TelecomDataGrid
+                        title='جستجوی سریال'
                         data={items}
                         loading={list.isFetching}
-                        height={sizeConverter(520, 'height')}
                         serverData={{ totalDataCount: total, maxRowInPage: PAGE_SIZE, currentPage: page }}
                         setServerCtrData={setServerCtrl}
                         maxRowInPage={PAGE_SIZE}

@@ -53,7 +53,7 @@ function kioskErrors({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
   // Queries
   const listErrors = useGetData<any>('api/Error/ListErrors', 'list-errors')
   const listErrorGroups = useGetData<any>('api/Base/ErrorGroups', 'list-error-groups')
-  const ListBanks = useGetData<any>('api/Bank/ListBanks', 'List-banks')
+  const customerOptions = useGetData<any>('api/Error/CustomerOptions', 'error-customers')
   const ListDeviceModels = useGetData<any>('api/Device/ListDeviceModels', 'list-device-models')
   const ListDevices = useGetData<any>('api/Device/ListDevices', 'List-devices')
 
@@ -144,7 +144,7 @@ function kioskErrors({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
     { label: 'گروه', value: 'groupID', kind: 'combo', size: isMobile ? 12 : 5.9, component: AutoCompleteComp, validators: { ...REQUIRED_VALIDATOR } },
     { label: 'قطعه', value: 'deviceID', kind: 'combo', size: isMobile ? 12 : 5.9, component: AutoCompleteComp },
     { component: CustomErrorListDialog },
-    { label: 'بانک ها ', value: 'bankIDs', autocompleteType: 'multiple', type: 'multiple', kind: 'combo', size: isMobile ? 12 : 5.9, component: AutoCompleteComp },
+    { label: 'مشتریان ', value: 'customerIDs', autocompleteType: 'multiple', type: 'multiple', kind: 'combo', size: isMobile ? 12 : 5.9, component: AutoCompleteComp },
     { label: 'راه حل', value: 'solution', kind: 'textField', size: 12, component: TextFieldComp, multiline: true, maxRows: 7, validators: { ...REQUIRED_VALIDATOR } },
     { label: 'فایل های ضمیمه', value: 'attachedDocuments', uploadType: 'multiple', kind: 'uploadFile', size: 12, component: UploadFile },
   ]
@@ -171,7 +171,7 @@ function kioskErrors({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
     },
     {
       kind: 'combo',
-      value: 'bankIDs',
+      value: 'customerIDs',
       type: 'multiple',
     },
     {
@@ -198,7 +198,7 @@ function kioskErrors({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
         </Grid>
       }
     },
-    { field: 'banks', headerName: 'بانک ها ', width: sizeConverter(200), renderCell: (params) => <Typography variant='caption' > {params?.value?.length > 0 ? params?.value : 'همه بانک ها'} </Typography> },
+    { field: 'customers', headerName: 'مشتریان ', width: sizeConverter(200), renderCell: (params) => <Typography variant='caption' > {params?.value?.length > 0 ? params?.value : 'همه مشتریان'} </Typography> },
     {
       field: 'attachedDocuments',
       headerName: 'فایل',
@@ -265,7 +265,7 @@ function kioskErrors({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
                     device={item?.deviceName}
                     deviceModel={item?.deviceModelName}
                     errorCode={item?.code}
-                    subtitle={item?.banks}
+                    subtitle={item?.customers}
                     onShowGuide={() => {
                       setSelectedValue(item.id);
                       setIsImageDialogOpen(true);
@@ -325,7 +325,6 @@ function kioskErrors({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
 
           <TelecomDataGrid
             data={gridFilteredData} // دیتای فیلتر شده به دیتاگرید پاس داده شده است
-            height={sizeConverter(550, 'height')}
             loading={listErrors?.isLoading}
             doubleClickFunc={(data) => handleShowInfo(data?.solution)}
             columns={KIOSKS_COLUMNS}
@@ -345,9 +344,9 @@ function kioskErrors({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
       )
       }
       {
-        (openDialog === 'add' || openDialog === 'edit') && (
+        (openDialog === 'add' || openDialog === 'edit') && customerOptions.data?.value && (
           <GeneralDialog
-            key={`${openDialog}-${selectedValue}-${ListBanks?.dataUpdatedAt}`}
+            key={`${openDialog}-${selectedValue}-${customerOptions?.dataUpdatedAt}`}
             open={openDialog}
             title={'خطا'}
             close={() => setOpenDialog(null)}
@@ -357,7 +356,7 @@ function kioskErrors({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
             createEndpoint={'api/Error/AddError'}
             autoCompleteOption={{
               deviceID: ListDevices?.data?.value || [],
-              bankIDs: ListBanks?.data?.value || [],
+              customerIDs: customerOptions?.data?.value || [],
               groupID: Object.entries(listErrorGroups?.data?.value)?.map(([id, name]) => ({ id: Number(id), name })) || [],
               deviceModelID: ListDeviceModels?.data?.value || []
             }}
@@ -379,7 +378,7 @@ function kioskErrors({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
               const finalData = {
                 ...data,
                 ...(openDialog === 'edit' ? { id: selectedValue } : {}),
-                bankIDs: data?.bankIDs?.map((x: any) => x?.id),
+                customerIDs: (data?.customerIDs ?? []).map((x: any) => x.id ?? x),
                 code: +data?.code,
                 deviceID: data?.deviceID?.id ? +data.deviceID.id : undefined,
                 deviceModelID: data?.deviceModelID?.id ? data.deviceModelID.id : undefined,

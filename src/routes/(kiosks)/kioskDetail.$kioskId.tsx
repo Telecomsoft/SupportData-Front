@@ -69,7 +69,7 @@ function KioskDetail({ snackbarOpen }: { snackbarOpen: snackbarOpenType }) {
         <Box 
             sx={{ 
                 width: '100%', 
-                height: { xs: 'auto', md: 'calc(100vh - 120px)' }, // فیکس کردن ارتفاع صفحه در دسکتاپ
+                height: { xs: 'auto', md: '100%' }, // فیکس کردن ارتفاع صفحه در دسکتاپ
                 display: 'flex',
                 flexDirection: 'column',
                 pb: isMobile ? 12 : 2, 

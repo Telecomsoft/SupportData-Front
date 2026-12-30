@@ -65,7 +65,7 @@ createRoot(document.getElementById('root')!).render(
          </ThemeProvider>
       </CacheProvider>
       <div style={{ direction: 'ltr' }}>
-         <ReactQueryDevtools initialIsOpen={false} position={'right'} />
+         <ReactQueryDevtools buttonPosition="bottom-left" initialIsOpen={false} position={'right'} />
       </div>
    </QueryClientProvider>
    // </StrictMode>,

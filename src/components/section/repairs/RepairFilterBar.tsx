@@ -1,6 +1,8 @@
+import ListFilters from '@components/general/ListFilters'
+import AutoCompleteComp from '@components/general/hookFromInputs/AutoComplete'
 import { useEffect, useState } from 'react'
 import JalaliFilterDate from '@components/general/JalaliFilterDate'
-import { Autocomplete, Stack } from '@mui/material'
+import { Autocomplete } from '@mui/material'
 import StyledTextField from '@components/general/input/StyledTextField'
 
 type Opt = { id: number; name: string }
@@ -52,7 +54,6 @@ const RepairFilterBar = ({ value, onChange, states, deviceModels, customers, tec
    const combo = (label: string, options: Opt[], selected: Opt | null, set: (o: Opt | null) => void) => (
       <Autocomplete
          size="small"
-         sx={{ minWidth: 170 }}
          options={options}
          value={selected}
          getOptionLabel={(o) => o.name}
@@ -62,42 +63,26 @@ const RepairFilterBar = ({ value, onChange, states, deviceModels, customers, tec
       />
    )
    const date = (label: string, current: string | null, set: (iso: string | null) => void, end: boolean) => (
-      <JalaliFilterDate label={label} value={current} onChange={set} endOfDay={end} />
+      <JalaliFilterDate fullWidth label={label} value={current} onChange={set} endOfDay={end} />
    )
 
    return (
-      <Stack
-         direction="row"
-         gap={1}
-         alignItems="center"
-         sx={{ mb: 1, p: 1, bgcolor: 'background.paper', borderRadius: 2, boxShadow: '0 4px 20px rgba(0,0,0,0.05)' }}
-      >
-         <Autocomplete
-            multiple
-            size="small"
-            sx={{ minWidth: 200 }}
-            options={states}
-            value={value.states}
-            limitTags={1}
-            getOptionLabel={(o) => o.name}
-            isOptionEqualToValue={(a, b) => a.id === b.id}
-            onChange={(_, o) => onChange({ ...value, states: o })}
-            renderInput={(p) => <StyledTextField {...p} label="وضعیت" />}
-         />
+      <ListFilters>
+         <AutoCompleteComp multiple label="وضعیت" options={states} selectedValue={value.states}
+                onSelectionChange={states => onChange({ ...value, states })} />
          {combo('مدل قطعه', deviceModels, value.deviceModel, (deviceModel) => onChange({ ...value, deviceModel }))}
          {combo('مشتری', customers, value.customer, (customer) => onChange({ ...value, customer }))}
          {combo('ارجاع‌شده به', technicians, value.assignedTo, (assignedTo) => onChange({ ...value, assignedTo }))}
-         <StyledTextField size="small" label="سریال قطعه" value={serial} onChange={(e) => setSerial(e.target.value)} sx={{ width: 150 }} />
+         <StyledTextField size="small" label="سریال قطعه" value={serial} onChange={(e) => setSerial(e.target.value)} />
          <StyledTextField
             size="small"
             label="شماره فعالیت"
             value={taskID}
             onChange={(e) => setTaskID(e.target.value.replace(/\D/g, ''))}
-            sx={{ width: 130 }}
          />
          {date('دریافت از', value.from, (from) => onChange({ ...value, from }), false)}
          {date('دریافت تا', value.to, (to) => onChange({ ...value, to }), true)}
-      </Stack>
+      </ListFilters>
    )
 }
 

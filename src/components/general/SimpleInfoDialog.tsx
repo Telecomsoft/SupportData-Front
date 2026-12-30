@@ -16,6 +16,7 @@ export type SimpleInfoDialogProps = {
     title: string
     message?: string
     customContent?: ReactNode
+    actions?: ReactNode
     dialogWidth?: number
 }
 
@@ -25,6 +26,7 @@ export default function SimpleInfoDialog({
     title,
     message,
     customContent,
+    actions,
     dialogWidth = 800,
 }: SimpleInfoDialogProps) {
     const { isMobile } = useDevice()
@@ -32,6 +34,7 @@ export default function SimpleInfoDialog({
     return (
         <Dialog
             open={open}
+            aria-label={title}
             onClose={onClose}
             fullScreen={isMobile}
             PaperProps={{
@@ -41,7 +44,7 @@ export default function SimpleInfoDialog({
                     overflow: 'hidden',
                     ...(isMobile
                         ? { width: '100%', height: '100%', maxWidth: '100%', maxHeight: '100%', borderRadius: 0, m: 0,px:1 }
-                        : { minWidth: sizeConverter(dialogWidth, 'width'), maxHeight: '85vh', borderRadius: sizeConverter(16, 'radius') }
+                        : { minWidth: `min(${sizeConverter(dialogWidth, 'width')}px, calc(100vw - 64px))`, maxHeight: '85vh', borderRadius: sizeConverter(16, 'radius') }
                     ),
                 },
             }}
@@ -59,6 +62,7 @@ export default function SimpleInfoDialog({
                 }}
             >
                 <Typography
+                    variant="dialogTitle"
                     sx={{
                         fontSize: isMobile ? sizeConverter(60) : sizeConverter(18),
                         fontWeight: 700,
@@ -68,7 +72,7 @@ export default function SimpleInfoDialog({
                     {title}
                 </Typography>
 
-                {!isMobile && <IconButton onClick={onClose} size="small" sx={{ color: 'text.secondary' }}>
+                {!isMobile && <IconButton aria-label="بستن" onClick={onClose} size="small" sx={{ color: 'text.secondary' }}>
                     <HighlightOffOutlinedIcon fontSize={isMobile ? 'medium' : 'large'} />
                 </IconButton>}
             </Box>
@@ -82,7 +86,7 @@ export default function SimpleInfoDialog({
                     py: sizeConverter(14, 'spaceY'),
                 }}
             >
-                {message || customContent ? (
+                {actions && customContent ? customContent : message || customContent ? (
                     <Typography
                         // component="div"
                         sx={{
@@ -117,14 +121,14 @@ export default function SimpleInfoDialog({
                     pb: isMobile ? 8 : undefined,
                 }}
             >
-                <Button
+                {actions ?? <Button
                     onClick={onClose}
                     variant={isMobile ? "confirmMobile" : 'cancel'}
                     fullWidth={isMobile}
                     sx={{ height: isMobile ? sizeConverter(30, 'height') : undefined, }}
                 >
                     {isMobile ? 'بستن' : 'انصراف'}
-                </Button>
+                </Button>}
             </Box>
         </Dialog >
     )

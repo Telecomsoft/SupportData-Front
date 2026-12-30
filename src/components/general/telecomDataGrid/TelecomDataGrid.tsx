@@ -35,8 +35,7 @@ import DataGridCheckbox from './components/DataGridCheckbox.tsx'
 import DataGridToolbar from './components/DataGridToolbar.tsx'
 import LoadingBar from './components/LoadingBar.tsx'
 import Typography from '@mui/material/Typography'
-import SvgComponent from '@utility/SvgComponent'
-import TelecomsoftIcon from '@public/icons/Telecomsoft.svg'
+import Logo from '../Logo'
 import StyledTextField from '@components/general/input/StyledTextField'
 import { TelecomColumnsType } from '@type/TelecomDataGridType'
 import { TELECOM_DICTIONARY } from './staticData/telecom-dictionary'
@@ -56,7 +55,6 @@ type TelecomDataGridProps = {
    columns: TelecomColumnsType[]
    data: any
    title?: string
-   height?: number
    loading?: boolean
    CustomToolBar?: FunctionComponent<any>
    toolbarProps?: any
@@ -122,7 +120,6 @@ const TelecomDataGrid = ({
    title,
    loading,
    CustomToolBar,
-   height = sizeConverter(608, 'height'),
    pinnedColumnsProps = { left: [], right: [] },
    updateDataObj,
    toolbarProps,
@@ -784,7 +781,7 @@ const TelecomDataGrid = ({
 
    return (
       <Grid
-         // container
+         className="page-grid"
          size={12}
          justifyContent={'flex-start'}
          alignItems={'flex-start'}
@@ -797,7 +794,8 @@ const TelecomDataGrid = ({
             bgcolor: 'bgColor.0',
             position: 'relative',
             overflow: 'hidden',
-            height: !isShadowMount ? 'fit-content' : 'auto',
+            display: 'flex', flexDirection: 'column', flex: '1 0 220px', minWidth: 0,
+            '& > *': { flexShrink: 0 },
          }}
       >
          {isShadowMount ? (
@@ -807,15 +805,10 @@ const TelecomDataGrid = ({
                alignItems={'center'}
                alignContent={'flex-start'}
                size={12}
-               sx={{ height: height, p: sizeConverter(6, 'space') }}
+               sx={{ flex: 1, p: sizeConverter(6, 'space') }}
             >
                <Grid size={12}>
-                  <SvgComponent
-                     width={sizeConverter(85)}
-                     height={sizeConverter(85)}
-                     icon={TelecomsoftIcon as any}
-                     color={theme.palette.dataGrid?.['borderColor']}
-                  />
+                  <Logo size={sizeConverter(85)} style={{ margin: "auto" }} />
                </Grid>
                <Grid size={12} sx={{ px: sizeConverter(6, 'space') }}>
                   <Typography variant="bigHeader" sx={{ color: 'dataGrid.borderColor' }}>
@@ -859,12 +852,12 @@ const TelecomDataGrid = ({
                   container
                   sx={{
                      px: sizeConverter(6, 'space'),
-                     overflow: 'hidden',
+                     width: 1, flex: '1 1 0', minHeight: 0, overflow: 'hidden',
                   }}
                >
                   <TableContainer
                      sx={{
-                        ...(height && { height: height }),
+                        height: '100%',
                         overflow: 'auto',
                         position: 'relative',
                         borderTopRightRadius: sizeConverter(25, 'radius'),

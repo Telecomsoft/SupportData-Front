@@ -1,3 +1,4 @@
+import { useDevice } from '@hooks/useDevice'
 import Button from '@mui/material/Button'
 import Box from '@mui/material/Box'
 import { usePostQuery } from '@hooks/usePostQuery'
@@ -46,7 +47,13 @@ type Props = {
     onChange: (next: WorkTaskFilterState) => void
 }
 
+export const matchesQuick = (value: WorkTaskFilterState, q: Quick) =>
+    sameIds(value.states, q.states()) && sameIds(value.types, q.types?.() ?? [])
+
 const WorkTaskQuickFilters = ({ value, countFilter, onChange }: Props) => {
+    const { isMobile } = useDevice()
+    const active = isMobile ? 'confirmMobile' : 'main'
+    const inactive = isMobile ? 'cancelMobile' : 'cancel'
     // one request for all the buttons; it runs again when any other filter changes
     const body = {
         filter: countFilter,
@@ -59,9 +66,7 @@ const WorkTaskQuickFilters = ({ value, countFilter, onChange }: Props) => {
     const counts = usePostQuery<Record<string, number>>('api/WorkTask/QuickCounts', 'worktask-quick-counts', body)
     const numbers = counts.data?.value
 
-    const isActive = (q: Quick) =>
-        sameIds(value.states, q.states()) &&
-        (q.types ? sameIds(value.types, q.types()) : q.clearTypes ? value.types.length === 0 : true)
+    const isActive = (q: Quick) => matchesQuick(value, q)
 
     const apply = (q: Quick) => {
         if (isActive(q)) {
@@ -72,16 +77,15 @@ const WorkTaskQuickFilters = ({ value, countFilter, onChange }: Props) => {
     }
 
     return (
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flex: 1, minWidth: 0, overflowX: 'auto', py: 0.5, '&::-webkit-scrollbar': { display: 'none' } }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flex: '1 1 auto', minWidth: 0, overflowX: 'auto', py: 0.5, '&::-webkit-scrollbar': { display: 'none' } }}>
             {QUICKS.map((q) => {
                 const n = numbers?.[q.key]
                 return (
                     <Button
                         key={q.key}
-                        size="small"
-                        variant={isActive(q) ? 'contained' : 'outlined'}
+                        aria-pressed={isActive(q)} variant={isActive(q) ? active : inactive}
                         onClick={() => apply(q)}
-                        sx={{ whiteSpace: 'nowrap', flexShrink: 0, borderRadius: 999, px: 2, minHeight: 36 }}
+                        sx={{ whiteSpace: 'nowrap', flex: '0 0 auto', px: 1.5, py: 0 }}
                     >
                         {q.label}
                         {n !== undefined && (
@@ -89,7 +93,7 @@ const WorkTaskQuickFilters = ({ value, countFilter, onChange }: Props) => {
                                 component="span"
                                 sx={{
                                     ml: 1, minWidth: 22, px: 0.75, borderRadius: 999, fontSize: 12, lineHeight: '20px',
-                                    bgcolor: isActive(q) ? 'rgba(255,255,255,0.25)' : 'action.selected',
+                                    bgcolor: 'action.selected',
                                 }}
                             >
                                 {n.toLocaleString('fa-IR')}

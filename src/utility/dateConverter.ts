@@ -41,11 +41,13 @@ export const formatDateString = (date: string): string => {
 
 export const dateFn = (value?: string | null, withTime: boolean = true) => {
    if (!value) return '-'
-   return new Date(value).toLocaleDateString('fa-IR', {
+   const date = new Date(value)
+   const showTime = withTime && (date.getHours() !== 0 || date.getMinutes() !== 0)
+   return date.toLocaleDateString('fa-IR', {
       year: 'numeric',
       month: 'short',
       day: '2-digit',
-      ...(withTime && {
+      ...(showTime && {
          hour: '2-digit',
          minute: '2-digit',
       }),

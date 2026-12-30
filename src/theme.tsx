@@ -5,7 +5,7 @@ import iranYekanMedium from '/fonts/IRANYekanX-Medium.woff'
 import iranYekanLight from '/fonts/IRANYekanX-Light.woff'
 import { sizeConverter } from '@utility/sizeConverter.ts'
 import { createTheme } from '@mui/material'
-import { Theme } from '@mui/system'
+
 
 // const theme = createTheme({
 //     direction: 'rtl',
@@ -347,60 +347,59 @@ const theme = createTheme({
         light: {
             palette: {
                 dataGrid: {
-                    main: '#800020',                      // زرشکی اصلی
-                    bgHeaderPinColor: '#4A0D1A',
-                    // '#5E0015',        // زرشکی بسیار تیره
-                    bgHeaderColor: '#800020',             // زرشکی تیره برای هدر
-                    headerTagColor: '#E0B88A',            // طلایی کهنه برای تگ‌ها
-                    textHeaderColor: '#FFF2E6',           // کرم روشن برای متن هدر
-                    hover: '#F2E0D4',                     // کرم متمایل به صورتی برای حالت hover
-                    selection: '#EAD1C2',                 // کرم پررنگ‌تر برای انتخاب
-                    resizeArrowColor: '#C49B73',          // طلایی ملایم برای فلش تغییر اندازه
-                    resizeArrowHoverColor: '#800020',     // زرشکی در حالت hover فلش
-                    resizeArrowBlack: '#FFFFFF',          // سفید برای فلش در حالت خاص
-                    actionDisable: '#D9C4B0',             // بژ مایل به قهوه‌ای برای اکشن غیرفعال
-                    bgRowPinColor: '#FFF8F2',             // کرم بسیار روشن برای سطر پین شده
-                    borderColor: '#E0C8B0',               // بژ خاکستری برای حاشیه‌ها
-                    white: '#FFFFFF',                     // سفید خالص
-                    input: '#FDF3EA',                     // کرم کمرنگ برای ورودی
-                    inputHover: '#F0DDCE'                 // کرم پررنگ‌تر برای حالت hover ورودی
+                    main: '#106C68',
+                    bgHeaderPinColor: '#162F42',
+                    bgHeaderColor: '#24465B',
+                    headerTagColor: '#89AFBA',
+                    textHeaderColor: '#FFFFFF',
+                    hover: '#F0F7F8',
+                    selection: '#D9F0ED',
+                    resizeArrowColor: '#7897A6',
+                    resizeArrowHoverColor: '#106C68',
+                    resizeArrowBlack: '#FFFFFF',
+                    actionDisable: '#B2C1CB',
+                    bgRowPinColor: '#F7FAFC',
+                    borderColor: '#D6E1E8',
+                    white: '#FFFFFF',
+                    input: '#FFFFFF',
+                    inputHover: '#EFF6F8'
                 },
                 bgColor: {
-                    0: '#FFFFFF',                         // سفید
-                    1: '#FCF7F0',                         // کرم بسیار روشن
-                    2: '#F8F0E8',                         // کرم روشن
-                    3: '#F3ECE2',                         // کرم ملایم
-                    4: '#EADCCE',                         // بژ روشن
-                    5: '#CFBDA6',                         // بژ متوسط
-                    6: '#B8A186',                         // بژ پررنگ مایل به قهوه‌ای
-                    hover: '#6B001A'                      // زرشکی تیره برای حالت hover عمومی
+                    0: '#FFFFFF',
+                    1: '#FAFCFD',
+                    2: '#F1F5F8',
+                    3: '#EAF0F5',
+                    4: '#DCE5EC',
+                    5: '#C4D1DD',
+                    6: '#92A8B9',
+                    hover: '#095551'
                 },
                 black: {
-                    0: '#1A1A1A',                         // تقریبا سیاه با ته رنگ گرم
+                    0: '#172B3B',
                     1: '#2B2B2B',
                     2: '#404040',
                     3: '#666666',
                     4: '#8C8C8C',
                     5: '#B0B0B0',
                     6: '#CCCCCC',
-                    7: '#E0D6CC'                          // خاکستری متمایل به بژ
+                    7: '#DCE5EC'
                 },
                 white: {
-                    0: '#FFFFFF',                          // سفید
-                    1: '#FDF8F0'                           // کرم شکری
+                    0: '#FFFFFF',
+                    1: '#F3F8FA'
                 },
                 yellow: {
                     0: '#f49e14'                          // طلایی پررنگ (بدون تغییر)
                 },
                 green: {
-                    0: '#0BD862',                         // سبز زمردی روشن
-                    1: '#0BA362'                          // سبز زمردی تیره‌تر
+                    0: '#13754E',
+                    1: '#0F593D'
                 },
                 primary: {
-                    main: '#800020'                       // زرشکی اصلی
+                    main: '#106C68'
                 },
                 secondary: {
-                    main: '#C5A059'                       // طلایی کهنه به عنوان رنگ ثانویه
+                    main: '#365C79'
                 },
                 error: {
                     main: red.A400                         // قرمز خطا (همانند قبل)
@@ -510,177 +509,51 @@ const theme = createTheme({
             textAlign: 'center',
         },
     },
-    components: {   // بدون تغییر باقی می‌ماند
-        MuiButton: {
+    components: {
+        MuiOutlinedInput: {
             styleOverrides: {
                 root: {
+                    borderRadius: 9,
+                    '&:not(.Mui-disabled, .Mui-error, .Mui-focused) fieldset': { borderColor: '#B9CAD5' },
+                    '&:hover:not(.Mui-disabled, .Mui-error, .Mui-focused) fieldset': { borderColor: '#71909F' },
+                    '&.Mui-focused:not(.Mui-error)': { boxShadow: '0 0 0 3px rgba(16,108,104,.12)' },
+                },
+            },
+        },
+        MuiButton: {
+            defaultProps: { disableElevation: true },
+            styleOverrides: {
+                root: {
+                    borderRadius: 9,
+                    gap: 6,
+                    '&.Mui-focusVisible': { outline: '3px solid #65BDB7', outlineOffset: 2 },
                     variants: [
                         {
-                            props: { variant: 'main' },
-                            style: ({ theme }: { theme: Theme }) => ({
-                                backgroundColor: theme.palette.primary['main'],
-                                borderRadius: sizeConverter(80, 'radius'),
-                                height: sizeConverter(32, 'height'),
-                                minWidth: sizeConverter(100, 'width'),
-                                overflow: 'hidden',
-                                boxShadow:
-                                    '0 0 1px 0 rgba(0, 0, 0, 0.04), 0 2px 6px 0 rgba(0, 0, 0, 0.04), 0 16px 24px 0 rgba(0, 0, 0, 0.06)',
-                                padding: `${sizeConverter(50, 'space')}px`,
-                                fontSize: sizeConverter(11),
-                                fontWeight: 500,
-                                fontFamily: 'yekanNormal',
-                                lineHeight: 1,
-                                letterSpacing: 'normal',
-                                textTransform: 'capitalize',
-                                color: theme.palette.white[0],
-                                '&:hover': {
-                                    backgroundColor: theme.palette.bgColor['hover'],
-                                },
-                                '&:active': {
-                                    backgroundColor: '#131313',
-                                },
-                                '&:disabled': {
-                                    opacity: 0.5,
-                                    color: theme.palette.white[0],
-                                },
-
-                                '@media (max-width:900px)': {
-                                    padding: sizeConverter(14, 'space'),
-                                },
-                            }),
+                            props: ({ variant }) => ['main', 'confirm', 'cancel', 'confirmMobile', 'cancelMobile'].includes(variant ?? ''),
+                            style: {
+                                fontFamily: 'yekanNormal', fontSize: sizeConverter(12), lineHeight: 1.4,
+                                minWidth: sizeConverter(100, 'width'), height: 'clamp(34px, 4.2vh, 42px)',
+                                padding: '0 12px', border: '1px solid transparent', color: '#fff',
+                                backgroundColor: '#106C68',
+                                '&:hover': { backgroundColor: '#095551' },
+                                '&:active': { boxShadow: 'inset 0 2px 4px #0002' },
+                                '&.Mui-disabled': { color: '#647785', backgroundColor: '#E4EBF0' },
+                            },
                         },
                         {
                             props: { variant: 'confirm' },
-                            style: ({ theme }: { theme: Theme }) => ({
-                                backgroundColor: theme.palette.green['0'],
-                                borderRadius: sizeConverter(80, 'radius'),
-                                height: sizeConverter(32, 'height'),
-                                minWidth: sizeConverter(100, 'width'),
-                                overflow: 'hidden',
-                                boxShadow:
-                                    '0 0 1px 0 rgba(0, 0, 0, 0.04), 0 2px 6px 0 rgba(0, 0, 0, 0.04), 0 16px 24px 0 rgba(0, 0, 0, 0.06)',
-                                padding: `${sizeConverter(50, 'space')}px`,
-                                fontSize: sizeConverter(11),
-                                fontWeight: 500,
-                                fontFamily: 'yekanNormal',
-                                lineHeight: 1,
-                                letterSpacing: 'normal',
-                                textTransform: 'capitalize',
-                                color: theme.palette.white[0],
-                                '&:hover': {
-                                    backgroundColor: theme.palette.green['1'],
-                                },
-                                '&:active': {
-                                    backgroundColor: '#131313',
-                                },
-                                '&:disabled': {
-                                    opacity: 0.5,
-                                    color: theme.palette.white[0],
-                                },
-
-                                '@media (max-width:900px)': {
-                                    padding: sizeConverter(14, 'space'),
-                                },
-                            }),
+                            style: { backgroundColor: '#13754E', '&:hover': { backgroundColor: '#0F593D' } },
                         },
                         {
-                            props: { variant: 'confirmMobile' },
-                            style: ({ theme }: { theme: Theme }) => ({
-                                backgroundColor: theme.palette.dataGrid.main,
-                                borderRadius: 50,
-                                height: 44,
-                                flex: 1,
-                                minWidth: 100,
-                                overflow: 'hidden',
-                                boxShadow:
-                                    '0 0 1px 0 rgba(0, 0, 0, 0.04), 0 2px 6px 0 rgba(0, 0, 0, 0.04), 0 16px 24px 0 rgba(0, 0, 0, 0.06)',
-                                padding: 50,
-                                fontSize: 13,
-                                fontWeight: 'bold',
-                                fontFamily: 'yekanNormal',
-                                lineHeight: 1,
-                                letterSpacing: 'normal',
-                                textTransform: 'capitalize',
-                                color: theme.palette.white[0],
-                                '&:hover': {
-                                    backgroundColor: theme.palette.dataGrid.bgHeaderColor,
-                                },
-                                '&:active': {
-                                    backgroundColor: '#131313',
-                                },
-                                '&:disabled': {
-                                    opacity: 0.5,
-                                    color: theme.palette.white[0],
-                                },
-
-                                '@media (max-width:900px)': {
-                                    padding: 14,
-                                },
-                            }),
+                            props: ({ variant }) => variant === 'cancel' || variant === 'cancelMobile',
+                            style: {
+                                backgroundColor: '#F6F9FB', color: '#304C60', borderColor: '#CEDBE4',
+                                '&:hover': { backgroundColor: '#E7EFF4', borderColor: '#9DB2C1' },
+                            },
                         },
                         {
-                            props: { variant: 'cancelMobile' },
-                            style: ({ theme }: { theme: Theme }) => ({
-                                backgroundColor: theme.palette.black['6'],
-                                borderRadius: 50,
-                                height: 44,
-                                flex: 1,
-                                minWidth: 100,
-                                overflow: 'hidden',
-                                boxShadow:
-                                    '0 0 1px 0 rgba(0, 0, 0, 0.04), 0 2px 6px 0 rgba(0, 0, 0, 0.04), 0 16px 24px 0 rgba(0, 0, 0, 0.06)',
-                                padding: 50,
-                                fontSize: 13,
-                                fontWeight: 'bold',
-                                fontFamily: 'yekanNormal',
-                                lineHeight: 1,
-                                letterSpacing: 'normal',
-                                textTransform: 'capitalize',
-                                color: theme.palette.black['0'],
-                                '&:hover': {
-                                    backgroundColor: theme.palette.dataGrid.bgHeaderColor,
-                                },
-                                '&:active': {
-                                    backgroundColor: '#131313',
-                                },
-
-
-                                '@media (max-width:900px)': {
-                                    padding: 14,
-                                },
-                            }),
-                        },
-                        {
-                            props: { variant: 'cancel' },
-                            style: ({ theme }: { theme: Theme }) => ({
-                                backgroundColor: theme.palette.black['6'],
-                                borderRadius: sizeConverter(80, 'radius'),
-                                height: sizeConverter(32, 'heihgt'),
-                                minWidth: sizeConverter(100, 'width'),
-                                overflow: 'hidden',
-                                boxShadow:
-                                    '0 0 1px 0 rgba(0, 0, 0, 0.04), 0 2px 6px 0 rgba(0, 0, 0, 0.04), 0 16px 24px 0 rgba(0, 0, 0, 0.06)',
-                                padding: sizeConverter(50, 'space'),
-                                fontSize: sizeConverter(13),
-                                // fontWeight: 'bold',
-                                fontFamily: 'yekanNormal',
-                                lineHeight: 1,
-                                letterSpacing: 'normal',
-                                textTransform: 'capitalize',
-                                color: theme.palette.black['0'],
-                                '&:hover': {
-                                    backgroundColor: theme.palette.black[4],
-                                    // color: theme.palette.white[0],
-                                },
-                                '&:active': {
-                                    backgroundColor: '#131313',
-                                },
-
-
-                                '@media (max-width:900px)': {
-                                    padding: sizeConverter(14, 'space'),
-                                },
-                            }),
+                            props: ({ variant }) => variant === 'confirmMobile' || variant === 'cancelMobile',
+                            style: { height: 44, flex: 1, minWidth: 100, fontSize: 14 },
                         },
                     ],
                 },

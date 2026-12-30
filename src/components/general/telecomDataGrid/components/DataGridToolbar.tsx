@@ -135,8 +135,8 @@ const DataGridToolbar = ({
     }
 
     return (
-        <Grid container size={12} justifyContent={'space-between'} alignItems={'center'} sx={{ p: sizeConverter(6, 'space') }}>
-            <Grid container size={fullSearchbar ? (CustomToolBar ? 'grow' : 12) : 6} alignItems={'center'}>
+        <Grid container size={12} justifyContent={'space-between'} alignItems={'center'} sx={{ p: 1, rowGap: 1 }}>
+            <Grid container size={fullSearchbar ? (CustomToolBar ? 'grow' : 12) : 6} alignItems={'center'} sx={{ gap: 0.5 }}>
                 {title && (
                     <Grid container size="auto" sx={{ mr: sizeConverter(10, 'spaceX') }}>
                         <Typography variant="boxTitle">{title}</Typography>
@@ -161,20 +161,9 @@ const DataGridToolbar = ({
                             })
                         }}
                         placeholder={TELECOM_DICTIONARY[DataGridLang]['Search']}
-                        sx={{
-                            height: sizeConverter(24, 'height'),
-                            fontSize: sizeConverter(3),
-                            '& .MuiOutlinedInput-input': {
-                                fontSize: sizeConverter(12),
-                                minHeight: sizeConverter(24, 'height'),
-                            },
-                            '& label': {
-                                fontSize: sizeConverter(12),
-                            },
-                            '& .MuiOutlinedInput-root': {
-                                minHeight: sizeConverter(24, 'height'),
-                            },
-                        }}
+                        size="small"
+                        inputProps={{ 'aria-label': TELECOM_DICTIONARY[DataGridLang]['Search'] }}
+                        sx={{ '& .MuiOutlinedInput-root': { bgcolor: 'bgColor.1' } }}
                     />
                 </Grid>
                 {columnConfig && (

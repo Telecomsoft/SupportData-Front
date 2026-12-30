@@ -10,9 +10,7 @@ import SidebarToolbar from '@components/general/sidebar/SidebarToolbar.tsx'
 import { Dispatch, memo, SetStateAction, useMemo, useState } from 'react'
 import Skeleton from '@mui/material/Skeleton'
 import SidebarFilterToolbar from '@components/general/sidebar/SidebarFilterToolbar.tsx'
-import SvgComponent from '@utility/SvgComponent.tsx'
-import TelecomsoftIcon from '@public/icons/Telecomsoft.svg'
-import { useTheme } from '@mui/system'
+import Logo from '../Logo'
 import { Config, GeneralInfoProps } from '@src/data/type/infoOptionsType'
 
 const areEqual = (
@@ -125,7 +123,6 @@ const Sidebar = ({
     toolbarEditException = false,
     defaultSelection,
 }: SidebarProps) => {
-    const theme = useTheme()
     const [searchFilter, setSearchFilter] = useState<string | null>(null)
 
     if (sidebarType === 'info') {
@@ -185,12 +182,7 @@ const Sidebar = ({
                     sx={{ height: scrollMaxHeight, p: sizeConverter(6, 'space') }}
                 >
                     <Grid size={12}>
-                        <SvgComponent
-                            width={sizeConverter(85)}
-                            height={sizeConverter(85)}
-                            icon={TelecomsoftIcon}
-                            color={theme.palette.black?.['7']}
-                        />
+                        <Logo size={sizeConverter(85)} style={{ margin: "auto" }} />
                     </Grid>
                     <Grid size={12} sx={{ px: sizeConverter(6, 'space') }}>
                         <Typography variant="bigHeader" sx={{ color: 'black.7' }}>

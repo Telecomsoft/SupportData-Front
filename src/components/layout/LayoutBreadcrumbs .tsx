@@ -7,7 +7,7 @@ const LayoutBreadcrumbs = () => {
    // const router = useRouter();
    const userName: string | undefined = Cookies.get('userName')
    return (
-      <Grid container size={5}>
+      <Grid container sx={{ maxWidth: 270, px: 2, py: 1, overflowWrap: 'anywhere' }}>
          <Typography variant="normal" sx={{ width: 1 }}>
             به میز کار خودت خوش اومدی &nbsp;
             {userName}
